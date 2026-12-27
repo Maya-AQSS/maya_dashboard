@@ -72,7 +72,7 @@ export default function NotificationRuleFormPage() {
   }
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
+    <div>
       <PageTitle title={title} onBack={() => goBack()} backLabel={t('actions.back')} />
       <div className="mt-6">
         <div className="rounded-lg border border-ui-border dark:border-ui-dark-border bg-ui-card dark:bg-ui-dark-card p-6">

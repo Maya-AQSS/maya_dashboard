@@ -32,9 +32,9 @@ function FavoriteCard({ fav, onRemove }: FavoriteCardProps) {
 
   return (
     <>
-      <article className="bg-ui-card dark:bg-ui-dark-card rounded-[0.9rem] p-4 pt-[1rem] border border-ui-border dark:border-ui-dark-border shadow-[0_10px_20px_-10px_rgba(15,23,42,0.18),0_2px_4px_-2px_rgba(15,23,42,0.12)] dark:shadow-none flex flex-col gap-2.5 h-full transition hover:-translate-y-0.5 hover:shadow-[0_14px_24px_-12px_rgba(15,23,42,0.25),0_4px_8px_-4px_rgba(15,23,42,0.14)] dark:hover:shadow-none">
+      <article className="bg-ui-card dark:bg-ui-dark-card rounded-lg p-4 border border-ui-border dark:border-ui-dark-border shadow-card flex flex-col gap-2.5 h-full transition-colors hover:border-odoo-purple/40 dark:hover:border-odoo-dark-purple/50">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-base font-semibold text-odoo-purple-d dark:text-text-dark-primary">{fav.name}</h3>
+          <h3 className="text-base font-semibold text-text-primary dark:text-text-dark-primary">{fav.name}</h3>
           {/* Star toggle: pattern de favorito (icon-only). Mantiene estilos específicos. */}
           {/* eslint-disable-next-line react/forbid-elements -- icon toggle, no aplica <Button> */}
           <button
@@ -42,7 +42,7 @@ function FavoriteCard({ fav, onRemove }: FavoriteCardProps) {
             type="button"
             aria-label={t('favorites.removeFromFavorites')}
             onClick={handleStarClick}
-            className="py-1 px-2 rounded-full bg-warning-light dark:bg-warning-dark/40 border border-odoo-purple/20 dark:border-ui-dark-border text-odoo-purple dark:text-odoo-dark-purple text-xs font-semibold uppercase tracking-wide cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-warning dark:focus-visible:ring-offset-ui-dark-card"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base text-warning hover:bg-ui-body dark:hover:bg-ui-dark-bg cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-warning dark:focus-visible:ring-offset-ui-dark-card"
           >
             {FAVORITE_STAR_FILLED_CHAR}
           </button>
@@ -55,7 +55,7 @@ function FavoriteCard({ fav, onRemove }: FavoriteCardProps) {
             href={fav.documentationUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-auto text-xs text-odoo-purple hover:underline"
+            className="mt-auto text-sm text-odoo-purple dark:text-odoo-dark-purple hover:underline"
           >
             {t('applications.documentation')}
           </a>

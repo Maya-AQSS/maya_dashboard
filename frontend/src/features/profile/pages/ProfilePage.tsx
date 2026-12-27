@@ -81,7 +81,7 @@ function EmployeeField({
 function ProfileSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-ui-border dark:border-ui-dark-border bg-ui-card dark:bg-ui-dark-card shadow-card p-5">
-      <h4 className="m-0 mb-4 pb-2.5 border-b border-ui-border dark:border-ui-dark-border text-xs font-semibold uppercase tracking-wider text-text-secondary dark:text-text-dark-secondary">
+      <h4 className="m-0 mb-4 pb-2.5 border-b border-ui-border dark:border-ui-dark-border text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
         {title}
       </h4>
       {children}

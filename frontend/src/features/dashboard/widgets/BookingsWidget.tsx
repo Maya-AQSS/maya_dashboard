@@ -125,7 +125,7 @@ function BookingsCalendarWidget() {
   }
 
   return (
-    <div className="maya-bookings-canvas bg-card-tinted h-full flex flex-col relative p-3 sm:p-4 rounded-2xl">
+    <div className="maya-bookings-canvas h-full flex flex-col relative p-3 sm:p-4">
       {error && (
         <p
           role="alert"
