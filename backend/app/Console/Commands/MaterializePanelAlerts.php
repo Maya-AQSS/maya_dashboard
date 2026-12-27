@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\PanelAlerts\PanelAlertMaterializer;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('panel-alerts:materialize')]
+#[Description('Re-materialize recurring panel alerts whose cron schedule is due')]
 class MaterializePanelAlerts extends Command
 {
-    protected $signature = 'panel-alerts:materialize';
-
-    protected $description = 'Re-materialize recurring panel alerts whose cron schedule is due';
-
     public function handle(PanelAlertMaterializer $materializer): int
     {
         $count = $materializer->run();
