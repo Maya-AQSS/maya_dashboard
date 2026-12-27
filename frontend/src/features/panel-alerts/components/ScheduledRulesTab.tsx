@@ -6,12 +6,14 @@ import { useDebounce } from '../../../hooks/useDebounce'
 import {
   Badge,
   Button,
+  ConfirmDialog,
   DataTable,
   FilterField,
   Pagination,
   Select,
   TextInput,
   useTablePreferences,
+  useConfirm,
   useToast,
   type ColumnDef,
 } from '@ceedcv-maya/shared-ui-react'
@@ -37,6 +39,7 @@ type Props = {
 export function ScheduledRulesTab({ canManage }: Props) {
   const { t } = useLocale()
   const { show: toast } = useToast()
+  const { confirmState, confirm, closeConfirm } = useConfirm()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -185,8 +188,14 @@ export function ScheduledRulesTab({ canManage }: Props) {
               size="xs"
               onClick={(e) => {
                 e.stopPropagation()
-                if (!window.confirm(t('scheduledRules.confirmDelete'))) return
-                handleDelete(r.id)
+                confirm({
+                  title: t('actions.delete'),
+                  description: t('scheduledRules.confirmDelete'),
+                  confirmLabel: t('actions.delete'),
+                  cancelLabel: t('actions.cancel'),
+                  variant: 'danger',
+                  onConfirm: () => handleDelete(r.id),
+                })
               }}
             >
               {t('actions.delete')}
@@ -200,7 +209,7 @@ export function ScheduledRulesTab({ canManage }: Props) {
 
     return cols
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManage, t, navigate, toast])
+  }, [canManage, confirm, t, navigate, toast])
 
   return (
     <div className="space-y-4">
@@ -246,6 +255,8 @@ export function ScheduledRulesTab({ canManage }: Props) {
       />
 
       <Pagination currentPage={safeCurrentPage} totalPages={totalPages} onChange={table.onPageChange} />
+
+      <ConfirmDialog {...confirmState} onCancel={closeConfirm} />
     </div>
   )
 }

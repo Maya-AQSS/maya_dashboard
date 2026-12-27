@@ -93,7 +93,7 @@ function ProfileAvatar({ name, initials, src, size = 36 }: ProfileAvatarProps) {
         width={size}
         height={size}
         onError={() => setImgFailed(true)}
-        className="maya-profile-avatar-img rounded-full object-cover ring-2 ring-ui-card dark:ring-ui-dark-card shadow-card-sm shrink-0"
+        className="maya-profile-avatar-img rounded-full object-cover ring-2 ring-ui-card dark:ring-ui-dark-card shrink-0"
         style={cssVars}
       />
     )
@@ -103,7 +103,7 @@ function ProfileAvatar({ name, initials, src, size = 36 }: ProfileAvatarProps) {
     <span
       role="img"
       aria-label={name}
-      className="maya-profile-avatar inline-flex items-center justify-center rounded-full font-display font-semibold text-text-inverse shrink-0 ring-2 ring-ui-card dark:ring-ui-dark-card shadow-card-sm"
+      className="maya-profile-avatar inline-flex items-center justify-center rounded-full font-semibold text-text-inverse shrink-0 ring-2 ring-ui-card dark:ring-ui-dark-card"
       style={cssVars}
     >
       {initials}
@@ -182,7 +182,7 @@ function EventCell({
         </span>
       )}
 
-      <span className={`inline-flex items-center gap-1 text-2xs uppercase tracking-wider font-medium ${labelClass}`}>
+      <span className={`inline-flex items-center gap-1 text-xs font-medium ${labelClass}`}>
         <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
         {label}
       </span>
@@ -281,7 +281,7 @@ function DayProgressBar({
       </div>
       <div className="flex justify-between mt-1">
         {ticks.filter((_, i) => i % 2 === 0).map((h) => (
-          <span key={h} className="text-[10px] text-text-muted dark:text-text-dark-muted tabular-nums">
+          <span key={h} className="text-2xs text-text-muted dark:text-text-dark-muted tabular-nums">
             {String(h).padStart(2, '0')}:00
           </span>
         ))}
@@ -332,7 +332,7 @@ function DateChip({ selectedDate, onChange, dateLocale }: DateChipProps) {
       <button
         type="button"
         onClick={handleOpen}
-        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ui-body dark:bg-ui-dark-bg border border-ui-border-l dark:border-ui-dark-border text-text-secondary dark:text-text-dark-secondary hover:bg-ui-card dark:hover:bg-ui-dark-card hover:border-odoo-purple/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-odoo-purple/35"
+        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-ui-body dark:bg-ui-dark-bg border border-ui-border-l dark:border-ui-dark-border text-text-secondary dark:text-text-dark-secondary hover:bg-ui-card dark:hover:bg-ui-dark-card hover:border-odoo-purple/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-odoo-purple/35"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -490,7 +490,7 @@ function DailyFichajesWidget() {
               <polyline points="12 6 12 12 16 14" />
             </svg>
           </span>
-          <h3 className="text-sm font-display font-semibold text-text-primary dark:text-text-dark-primary truncate">
+          <h3 className="text-sm font-semibold text-text-primary dark:text-text-dark-primary truncate">
             {t('dashboard.fichaje.dailyTitle')}
           </h3>
         </div>
@@ -505,7 +505,7 @@ function DailyFichajesWidget() {
       <div className="pb-3 flex items-center gap-3">
         <ProfileAvatar name={displayName} initials={displayInitials} size={40} />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-display font-semibold text-text-primary dark:text-text-dark-primary truncate">
+          <p className="text-sm font-semibold text-text-primary dark:text-text-dark-primary truncate">
             {displayName || t('dashboard.fichaje.userFallback')}
           </p>
           {displaySubtitle && (
@@ -515,10 +515,10 @@ function DailyFichajesWidget() {
           )}
         </div>
         <div className="text-right shrink-0">
-          <p className="text-2xs uppercase tracking-wider text-text-muted dark:text-text-dark-muted">
+          <p className="text-xs text-text-muted dark:text-text-dark-muted">
             {t('dashboard.fichaje.totalWorked')}
           </p>
-          <p className="text-xl font-display font-bold text-text-primary dark:text-text-dark-primary tabular-nums leading-tight">
+          <p className="text-xl font-bold text-text-primary dark:text-text-dark-primary tabular-nums leading-tight">
             {formatHours(totalMs)}
           </p>
         </div>

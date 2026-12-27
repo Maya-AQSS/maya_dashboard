@@ -81,7 +81,7 @@ function EmployeeField({
 function ProfileSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-ui-border dark:border-ui-dark-border bg-ui-card dark:bg-ui-dark-card shadow-card p-5">
-      <h4 className="m-0 mb-4 pb-2.5 border-b border-ui-border dark:border-ui-dark-border text-xs font-semibold uppercase tracking-wider text-text-secondary dark:text-text-dark-secondary">
+      <h4 className="m-0 mb-4 pb-2.5 border-b border-ui-border dark:border-ui-dark-border text-sm font-semibold text-text-secondary dark:text-text-dark-secondary">
         {title}
       </h4>
       {children}
@@ -491,10 +491,7 @@ function PreferencesCard({
   const { languages } = useLanguages()
 
   return (
-    <div className="p-4 sm:p-5 rounded-lg border border-ui-border dark:border-ui-dark-border bg-ui-body dark:bg-ui-dark-card">
-      <h4 className="m-0 mb-4 text-base font-semibold text-text-primary dark:text-text-dark-secondary">
-        {t('userMenu.preferences')}
-      </h4>
+    <ProfileSection title={t('userMenu.preferences')}>
       <div className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-3 items-center">
         <FieldLabel htmlFor="profile-locale-select">
           {t('profile.language')}
@@ -514,7 +511,7 @@ function PreferencesCard({
           ))}
         </Select>
       </div>
-    </div>
+    </ProfileSection>
   )
 }
 

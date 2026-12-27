@@ -6,6 +6,7 @@ import { EditorContentHtml } from '@ceedcv-maya/shared-editor-react'
 import {
   Badge,
   Button,
+  ConfirmDialog,
   DataTable,
   formatDateTime,
   FilterField,
@@ -14,6 +15,7 @@ import {
   Select,
   TextInput,
   useTablePreferences,
+  useConfirm,
   useToast,
   type ColumnDef,
 } from '@ceedcv-maya/shared-ui-react'
@@ -39,6 +41,7 @@ const SEVERITY_BADGE: Record<Severity, 'danger' | 'warning' | 'info' | 'neutral'
 export default function PanelAlertsPage() {
   const { t, dateLocale } = useLocale()
   const { show: toast } = useToast()
+  const { confirmState, confirm, closeConfirm } = useConfirm()
   const navigate = useNavigate()
   const location = useLocation()
   const { goBack } = useBackNavigation({ fallback: '/' })
@@ -169,13 +172,19 @@ export default function PanelAlertsPage() {
                   size="xs"
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (window.confirm(t('panelAlerts.confirmDelete'))) {
-                      onDelete(a.id).then(() =>
-                        toast({ tone: 'success', title: t('panelAlerts.deleteSuccess') }),
-                      ).catch(() =>
-                        toast({ tone: 'danger', title: t('panelAlerts.deleteError') }),
-                      )
-                    }
+                    confirm({
+                      title: t('actions.delete'),
+                      description: t('panelAlerts.confirmDelete'),
+                      confirmLabel: t('actions.delete'),
+                      cancelLabel: t('actions.cancel'),
+                      variant: 'danger',
+                      onConfirm: () =>
+                        onDelete(a.id).then(() => {
+                          toast({ tone: 'success', title: t('panelAlerts.deleteSuccess') })
+                        }).catch(() => {
+                          toast({ tone: 'danger', title: t('panelAlerts.deleteError') })
+                        }),
+                    })
                   }}
                 >
                   {t('actions.delete')}
@@ -190,7 +199,7 @@ export default function PanelAlertsPage() {
 
       return columns
     },
-    [canDeleteAlert, canUpdateAlert, dateLocale, navigate, onDelete, t, toast],
+    [canDeleteAlert, canUpdateAlert, confirm, dateLocale, navigate, onDelete, t, toast],
   )
 
   // ── Handlers ──────────────────────────────────────────────────
@@ -345,6 +354,8 @@ export default function PanelAlertsPage() {
       {activeTab === 'rules' && (
         <ScheduledRulesTab canManage={canUpdateAlert} />
       )}
+
+      <ConfirmDialog {...confirmState} onCancel={closeConfirm} />
     </>
   )
 }
