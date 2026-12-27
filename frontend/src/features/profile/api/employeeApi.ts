@@ -1,5 +1,6 @@
-import { useAuth } from '@ceedcv-maya/shared-auth-react'
-import { useMemo } from 'react'
+import { useCallback } from 'react'
+import { useUserProfile } from '../../user-profile'
+import type { MeProfile } from '../../../types/users'
 
 export interface EmployeeData {
   personal_email: string | null
@@ -16,23 +17,31 @@ export interface EmployeeData {
   car_registration_number_3: string | null
 }
 
-interface AuthUserWithEmployee {
-  employee?: EmployeeData | null
-}
+type MeProfileWithEmployee = MeProfile & { employee?: EmployeeData | null }
 
 /**
- * Extrae los datos del empleado desde el perfil autenticado (`/me`).
- * El resolver `DashboardProfileResolver` los inyecta bajo la clave `employee`
- * al enriquecer el JWT con la FDW `employee_profiles`.
+ * Datos del empleado que devuelve `GET /me` bajo la clave `employee`
+ * (los inyecta `DashboardProfileResolver`).
+ *
+ * Salen del perfil (`useUserProfile`), no de `useAuth()`: el usuario de la
+ * sesión solo lleva los claims básicos del token y nunca trae `employee`.
  */
-export function useMyEmployeeData(): { data: EmployeeData | null } {
-  const { user } = useAuth()
+export function useMyEmployeeData(): {
+  data: EmployeeData | null
+  /** Refleja en el perfil ya cargado los campos recién guardados. */
+  applyChanges: (changes: Partial<EmployeeData>) => void
+} {
+  const { profile, setProfile } = useUserProfile()
+  const current = profile as MeProfileWithEmployee | null
 
-  const data = useMemo(() => {
-    const raw = (user as AuthUserWithEmployee | null)?.employee
-    if (!raw) return null
-    return raw
-  }, [user])
+  const applyChanges = useCallback(
+    (changes: Partial<EmployeeData>) => {
+      if (!current) return
+      const next = { ...current, employee: { ...current.employee, ...changes } }
+      setProfile(next as MeProfile)
+    },
+    [current, setProfile],
+  )
 
-  return { data }
+  return { data: current?.employee ?? null, applyChanges }
 }
