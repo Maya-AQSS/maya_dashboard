@@ -25,11 +25,12 @@ final class MeEmployeeController extends Controller
         $userId = (string) $request->user()->id;
         $data = $request->validated();
 
-        // ODOO_BRIDGE — Upsert en tabla local de overrides.
+        // ODOO_BRIDGE — Upsert en tabla local de overrides. Solo se actualizan los
+        // campos recibidos: los que no llegan conservan lo guardado.
         DB::table('employee_profile_overrides')->upsert(
             array_merge(['user_id' => $userId, 'updated_at' => now(), 'created_at' => now()], $data),
             ['user_id'],
-            ['personal_email', 'iban', 'car_registration_number_1', 'car_registration_number_2', 'car_registration_number_3', 'updated_at'],
+            [...array_keys($data), 'updated_at'],
         );
 
         // Invalida el cache para que el próximo /me devuelva los datos actualizados.
