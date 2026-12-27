@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\AsAudience;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,23 +15,22 @@ use Illuminate\Database\Eloquent\Model;
  * owning service reads its active rules via the v_notification_rules FDW view
  * and runs the evaluator identified by `evaluator_key`.
  */
+#[Fillable([
+    'evaluator_key',
+    'source_app',
+    'name',
+    'description',
+    'params',
+    'conditions',
+    'schedule_cron',
+    'audience',
+    'severity',
+    'enabled',
+    'created_by',
+])]
 class NotificationRule extends Model
 {
     use HasFactory;
-
-    protected $fillable = [
-        'evaluator_key',
-        'source_app',
-        'name',
-        'description',
-        'params',
-        'conditions',
-        'schedule_cron',
-        'audience',
-        'severity',
-        'enabled',
-        'created_by',
-    ];
 
     protected function casts(): array
     {

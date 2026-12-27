@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Casts\AsAudience;
 use App\Eloquent\Relations\StringKeyMorphMany;
 use App\Observers\PanelAlertObserver;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,21 @@ use Maya\Translations\Concerns\HasTranslations;
 use Maya\Translations\Models\Translation;
 
 #[ObservedBy([PanelAlertObserver::class])]
+#[Fillable([
+    'text',
+    'default_locale',
+    'severity',
+    'action_label',
+    'action_url',
+    'visible_from',
+    'visible_until',
+    'schedule_cron',
+    'duration_minutes',
+    'last_materialized_at',
+    'source',
+    'created_by',
+    'audience',
+])]
 class PanelAlert extends Model
 {
     use HasFactory;
@@ -22,22 +38,6 @@ class PanelAlert extends Model
 
     /** Campos traducibles vía la tabla polimórfica `translations`. */
     protected array $translatable = ['text', 'action_label'];
-
-    protected $fillable = [
-        'text',
-        'default_locale',
-        'severity',
-        'action_label',
-        'action_url',
-        'visible_from',
-        'visible_until',
-        'schedule_cron',
-        'duration_minutes',
-        'last_materialized_at',
-        'source',
-        'created_by',
-        'audience',
-    ];
 
     protected function casts(): array
     {
