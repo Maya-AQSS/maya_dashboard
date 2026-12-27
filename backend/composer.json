@@ -21,7 +21,7 @@
         "laravel/tinker": "^3.0",
         "predis/predis": "^3.4",
         "pusher/pusher-php-server": "*",
-        "vladimir-yuldashev/laravel-queue-rabbitmq": "dev-master"
+        "vladimir-yuldashev/laravel-queue-rabbitmq": "^15.0"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
