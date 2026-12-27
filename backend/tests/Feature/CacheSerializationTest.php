@@ -82,7 +82,7 @@ it('sirve los idiomas desde la caché en la segunda petición', function () {
     $first = $this->getJson('/api/v1/languages')->assertOk()->json();
 
     expect($first['data'])->not->toBeEmpty();
-    expect(cachedKeysWithoutLostClasses())->toContain('languages:active');
+    expect(implode(' ', cachedKeysWithoutLostClasses()))->toContain('languages:active');
 
     DB::table('languages')->delete();
 
