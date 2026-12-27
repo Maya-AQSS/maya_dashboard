@@ -9,6 +9,7 @@ use App\Eloquent\Relations\StringKeyMorphMany;
 use App\Observers\PanelAlertObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -55,7 +56,8 @@ class PanelAlert extends Model
     /**
      * Scope to alerts currently visible: visible_from <= now AND (visible_until IS NULL OR visible_until >= now).
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         return $query
             ->where('visible_from', '<=', now())
@@ -68,7 +70,8 @@ class PanelAlert extends Model
     /**
      * Recurring alerts have a cron expression that drives re-materialization.
      */
-    public function scopeRecurring(Builder $query): Builder
+    #[Scope]
+    protected function recurring(Builder $query): Builder
     {
         return $query->whereNotNull('schedule_cron');
     }

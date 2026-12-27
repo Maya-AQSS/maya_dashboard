@@ -49,6 +49,8 @@ class NotificationRule extends Model
         return $query->where('source_app', $app);
     }
 
+    // Con prefijo `scope`, no #[Scope]: un método `enabled()` choca con la columna `enabled` y
+    // leerla en un modelo recién creado sin ese atributo lanza ArgumentCountError.
     public function scopeEnabled(Builder $query): Builder
     {
         return $query->where('enabled', true);
