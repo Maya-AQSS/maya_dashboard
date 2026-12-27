@@ -66,7 +66,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
 use Maya\Auth\Models\BaseJwtUser;
 use Maya\Auth\Support\JwtSubject;
-use Maya\Messaging\Publishers\LogPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
 use Maya\Platform\Support\RegistersFdwBootstrap;
 use Maya\Profile\Migrations as ProfileMigrations;
@@ -77,9 +76,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(ResilientLogPublisher::class, function ($app) {
-            return new ResilientLogPublisher($app->make(LogPublisher::class));
-        });
+        $this->app->singleton(ResilientLogPublisher::class);
 
         // Dashboard area — applications, favorites, layout.
         $this->app->singleton(ApplicationRepositoryInterface::class, ApplicationRepository::class);
