@@ -56,6 +56,28 @@ it('creates a rule referencing a scheduled definition', function () {
     expect(NotificationRule::count())->toBe(1);
 });
 
+it('responds with the stored default when enabled is not sent', function () {
+    $response = $this->postJson('/api/v1/notification-rules', [
+        'evaluator_key' => 'dms.pending_validations_threshold',
+        'name' => 'Sin enabled',
+        'schedule_cron' => '0 7 * * *',
+        'notify_all' => true,
+    ])->assertStatus(201);
+
+    expect($response->json('data.enabled'))->toBeTrue()
+        ->and(NotificationRule::sole()->enabled)->toBeTrue();
+});
+
+it('rejects a null enabled', function () {
+    $this->postJson('/api/v1/notification-rules', [
+        'evaluator_key' => 'dms.pending_validations_threshold',
+        'name' => 'enabled nulo',
+        'schedule_cron' => '0 7 * * *',
+        'notify_all' => true,
+        'enabled' => null,
+    ])->assertStatus(422)->assertJsonValidationErrorFor('enabled');
+});
+
 it('rejects a rule whose evaluator_key is not a scheduled definition', function () {
     NotificationDefinition::factory()->create(['key' => 'document.published', 'category' => 'event']);
 

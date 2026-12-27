@@ -32,6 +32,11 @@ class NotificationRule extends Model
 {
     use HasFactory;
 
+    /** Mismo valor por defecto que la columna: sin él, el modelo recién creado lo lee como nulo. */
+    protected $attributes = [
+        'enabled' => true,
+    ];
+
     protected function casts(): array
     {
         return [

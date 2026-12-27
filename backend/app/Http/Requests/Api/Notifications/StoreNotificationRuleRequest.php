@@ -37,7 +37,7 @@ class StoreNotificationRuleRequest extends FormRequest
             'params' => ['nullable', 'array'],
             'schedule_cron' => ['required', 'string', 'max:64'],
             'severity' => ['nullable', 'string', 'in:critical,high,medium,low,info'],
-            'enabled' => ['nullable', 'boolean'],
+            'enabled' => ['sometimes', 'boolean'],
         ], $this->alertAudienceRules(), $this->conditionsRules());
     }
 }
