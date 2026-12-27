@@ -1,8 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Http;
+use Maya\Auth\Middleware\JwtMiddleware;
 
 // Registro de fichajes (D21): el dashboard llama a POST /api/v1/attendance/clock de maya_attendance
 // con la clave del usuario técnico y el `sub` del token; nunca escribe por FDW. Sin base de datos:
@@ -16,7 +22,7 @@ beforeEach(function () {
     ]);
     Http::preventStrayRequests();
 
-    $this->withoutMiddleware(\Maya\Auth\Middleware\JwtMiddleware::class);
+    $this->withoutMiddleware(JwtMiddleware::class);
     $this->userId = '0b4f6c1e-7d0a-4a52-9a43-3f2f0c1d2e01';
 
     $userId = $this->userId;
@@ -117,6 +123,15 @@ it('returns 503 when Odoo rejects the service key', function () {
 
 it('returns 503 when Odoo does not answer', function () {
     Http::fake(['*' => Http::failedConnection()]);
+
+    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", [])
+        ->assertStatus(503)
+        ->assertJson(['code' => 'unavailable']);
+});
+
+it('returns 503 when the Odoo response is cut off halfway', function () {
+    // Guzzle 8: un 5xx con el cuerpo a medias llega como RequestException, no como ConnectionException.
+    Http::fake(fn () => throw new RequestException(new Response(new Psr7Response(502))));
 
     $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", [])
         ->assertStatus(503)

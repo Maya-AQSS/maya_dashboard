@@ -7,6 +7,7 @@ namespace App\Services\Attendance;
 use App\DTOs\AttendanceDto;
 use App\Services\Contracts\AttendanceWriterInterface;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -83,7 +84,7 @@ final class OdooAttendanceClient implements AttendanceWriterInterface
                     'type' => $type,
                     'terminal_id' => $terminalId,
                 ]);
-        } catch (ConnectionException $e) {
+        } catch (ConnectionException|RequestException $e) {
             Log::warning('Fichajes: Odoo no responde', ['error' => $e->getMessage()]);
 
             throw AttendanceWriteException::unavailable('sin conexión', $e);
