@@ -96,6 +96,10 @@ final class PanelAlertService implements PanelAlertServiceInterface
         );
         $attributes = $this->applyVisibilityWindow($attributes, $alert);
 
+        if (array_key_exists('schedule_cron', $attributes) && $attributes['schedule_cron'] !== $alert->schedule_cron) {
+            $attributes['schedule_changed_at'] = now();
+        }
+
         return DB::transaction(function () use ($alert, $attributes, $textMap, $labelMap): PanelAlertDto {
             $texts = $this->textsByLocale($alert);
 

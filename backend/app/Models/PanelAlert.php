@@ -24,6 +24,7 @@ use Maya\Translations\Concerns\HasTranslations;
     'visible_from',
     'visible_until',
     'schedule_cron',
+    'schedule_changed_at',
     'duration_minutes',
     'last_materialized_at',
     'source',
@@ -43,6 +44,7 @@ class PanelAlert extends Model
         return [
             'visible_from' => 'datetime',
             'visible_until' => 'datetime',
+            'schedule_changed_at' => 'datetime',
             'last_materialized_at' => 'datetime',
             'duration_minutes' => 'integer',
             'audience' => AsAudience::class,

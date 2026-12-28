@@ -15,9 +15,9 @@ use Throwable;
 
 /**
  * Re-materializes recurring panel alerts: when a recurring alert's cron is due,
- * shifts its visibility window to a fresh occurrence (visible_from = now,
- * visible_until = now + duration_minutes) so it surfaces again in the widget
- * and bell, and notifies its recipients again.
+ * shifts its visibility window to a fresh occurrence (visible_from = now, for as
+ * long as duration_minutes or, without it, as long as the window it replaces) so it
+ * surfaces again in the widget and bell, and notifies its recipients again.
  */
 final class PanelAlertMaterializer
 {
@@ -53,29 +53,45 @@ final class PanelAlertMaterializer
 
     public function isDue(PanelAlert $alert, Carbon $now): bool
     {
-        if ($alert->schedule_cron === null) {
+        // La primera ventana la fija quien crea la alerta: antes de su inicio no hay repeticiones.
+        if ($alert->schedule_cron === null || $now->lessThan($alert->visible_from)) {
             return false;
         }
 
         $cron = new CronExpression($alert->schedule_cron);
+        $since = $this->countsSince($alert);
 
-        // Anchor: last time we materialized, else the row's creation time.
-        $since = $alert->last_materialized_at ?? $alert->created_at ?? $now->copy()->subYear();
-
-        // Due when a scheduled run falls in (since, now].
-        $nextRun = $cron->getNextRunDate($since->toDateTimeString());
+        // Due when a scheduled run falls in (since, now]; one that coincides with a start
+        // still to be materialized counts too.
+        $nextRun = $alert->visible_from->greaterThan($since)
+            ? $cron->getNextRunDate($alert->visible_from, allowCurrentDate: true, timeZone: config('app.timezone'))
+            : $cron->getNextRunDate($since, timeZone: config('app.timezone'));
 
         return $nextRun <= $now;
     }
 
+    /**
+     * Last time we materialized, or when the current cron was set if that is later.
+     */
+    private function countsSince(PanelAlert $alert): Carbon
+    {
+        $since = $alert->last_materialized_at ?? $alert->created_at;
+
+        return $alert->schedule_changed_at?->greaterThan($since) ? $alert->schedule_changed_at : $since;
+    }
+
     private function materialize(PanelAlert $alert, Carbon $now): void
     {
-        $duration = $alert->duration_minutes;
+        $until = match (true) {
+            $alert->duration_minutes !== null => $now->copy()->addMinutes($alert->duration_minutes),
+            $alert->visible_until !== null => $now->copy()->add($alert->visible_from->diff($alert->visible_until)),
+            default => null,
+        };
 
-        DB::transaction(function () use ($alert, $now, $duration): void {
+        DB::transaction(function () use ($alert, $now, $until): void {
             $this->alerts->update($alert, [
                 'visible_from' => $now,
-                'visible_until' => $duration !== null ? $now->copy()->addMinutes((int) $duration) : null,
+                'visible_until' => $until,
                 'last_materialized_at' => $now,
             ]);
 

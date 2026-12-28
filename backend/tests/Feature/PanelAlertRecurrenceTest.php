@@ -70,6 +70,61 @@ it('ignores non-recurring alerts', function () {
     expect(app(PanelAlertMaterializer::class)->run(now())['materialized'])->toBe(0);
 });
 
+// ─── Cuándo toca y cuánto dura ───────────────────────────────────────────────
+
+it('no publica una alerta recurrente antes de su inicio y sí en la primera repetición desde él', function () {
+    $this->travelTo('2026-06-01 10:00:00');
+    $alert = recurringAlert([
+        'schedule_cron' => '0 9 * * *',
+        'visible_from' => '2026-07-01 09:00:00',
+        'visible_until' => '2026-07-01 11:00:00',
+        'last_materialized_at' => null,
+    ]);
+    $run = fn (string $at) => app(PanelAlertMaterializer::class)->run(Carbon::parse($at))['materialized'];
+
+    expect($run('2026-06-02 09:00:05'))->toBe(0)
+        ->and($run('2026-07-01 08:59:59'))->toBe(0)
+        ->and($alert->fresh()->visible_from->toDateTimeString())->toBe('2026-07-01 09:00:00')
+        ->and($run('2026-07-01 09:00:05'))->toBe(1)
+        ->and($run('2026-07-01 09:01:05'))->toBe(0)
+        ->and($run('2026-07-02 09:00:05'))->toBe(1);
+});
+
+it('sin duración, cada repetición dura lo que la ventana anterior', function () {
+    $this->travelTo('2026-06-08 08:00:00');
+    $alert = recurringAlert([
+        'visible_from' => '2026-06-01 09:00:00',
+        'visible_until' => '2026-06-01 12:30:00',
+        'duration_minutes' => null,
+        'last_materialized_at' => '2026-06-01 09:00:00',
+    ]);
+
+    app(PanelAlertMaterializer::class)->run(Carbon::parse('2026-06-08 09:00:00'));
+
+    expect($alert->fresh()->visible_until->toDateTimeString())->toBe('2026-06-08 12:30:00');
+});
+
+it('cuenta las repeticiones desde que se pone o se cambia el cron, no desde antes', function (array $alert) {
+    $this->travelTo('2026-12-28 10:00:30'); // lunes
+    $this->grant('dashboard.panel_alerts.update');
+    $alert = recurringAlert([
+        'visible_from' => now()->subDays(60),
+        'visible_until' => now()->subDays(59),
+        'created_at' => now()->subDays(60),
+        'duration_minutes' => 60,
+        ...$alert,
+    ]);
+
+    $this->putJson("/api/v1/panel-alerts/{$alert->id}", ['schedule_cron' => '0 9 * * 5'])->assertOk();
+
+    expect(app(PanelAlertMaterializer::class)->run()['materialized'])->toBe(0);
+    $this->travelTo('2027-01-01 09:00:05'); // viernes
+    expect(app(PanelAlertMaterializer::class)->run()['materialized'])->toBe(1);
+})->with([
+    'sin cron hasta ahora' => [['schedule_cron' => null, 'last_materialized_at' => null]],
+    'mensual hasta ahora' => [['schedule_cron' => '0 9 1 * *', 'last_materialized_at' => '2026-12-01 09:00:00']],
+]);
+
 // ─── Una alerta que falla no detiene a las demás ─────────────────────────────
 
 it('sigue con las demás si el cron de una alerta no se puede calcular', function (string $cron) {
