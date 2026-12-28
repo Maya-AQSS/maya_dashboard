@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
+use App\Observers\Concerns\FormatsAuditValues;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,8 @@ use Maya\Messaging\Publishers\AuditPublisher;
  */
 abstract class BaseAuditObserver
 {
+    use FormatsAuditValues;
+
     private const APPLICATION_SLUG = 'maya-dashboard';
 
     public function __construct(private readonly AuditPublisher $publisher) {}
@@ -28,21 +31,21 @@ abstract class BaseAuditObserver
 
     public function created(Model $model): void
     {
-        $new = $this->enrichNew('created', $model, $model->getAttributes());
+        $new = $this->enrichNew('created', $model, $this->auditValues($model, $model->getAttributes()));
         DB::afterCommit(fn () => $this->publish('created', $model, null, $new));
     }
 
     public function updated(Model $model): void
     {
         $previous = array_intersect_key($model->getRawOriginal(), $model->getChanges());
-        $new = $this->enrichNew('updated', $model, $model->getChanges());
-        $previous = $this->enrichPrevious('updated', $model, $previous);
+        $new = $this->enrichNew('updated', $model, $this->auditValues($model, $model->getChanges()));
+        $previous = $this->enrichPrevious('updated', $model, $this->auditValues($model, $previous));
         DB::afterCommit(fn () => $this->publish('updated', $model, $previous, $new));
     }
 
     public function deleted(Model $model): void
     {
-        $previous = $this->enrichPrevious('deleted', $model, $model->getAttributes());
+        $previous = $this->enrichPrevious('deleted', $model, $this->auditValues($model, $model->getAttributes()));
         DB::afterCommit(fn () => $this->publish('deleted', $model, $previous, null));
     }
 

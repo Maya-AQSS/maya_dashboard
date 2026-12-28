@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Models\PanelAlert;
+use App\Observers\Concerns\FormatsAuditValues;
 use App\Services\Contracts\PanelAlertNotificationServiceInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,8 @@ use Maya\Messaging\Publishers\AuditPublisher;
  */
 final class PanelAlertObserver
 {
+    use FormatsAuditValues;
+
     private const APPLICATION_SLUG = 'maya-dashboard';
 
     private const ENTITY_TYPE = 'panel_alert';
@@ -36,7 +39,7 @@ final class PanelAlertObserver
 
     public function created(PanelAlert $alert): void
     {
-        $snapshot = $alert->getAttributes();
+        $snapshot = $this->auditValues($alert, $alert->getAttributes());
         DB::afterCommit(function () use ($alert, $snapshot): void {
             $this->publish('created', $alert, previous: null, new: $snapshot);
 
@@ -63,8 +66,8 @@ final class PanelAlertObserver
 
     public function updated(PanelAlert $alert): void
     {
-        $previous = array_intersect_key($alert->getRawOriginal(), $alert->getChanges());
-        $new = $alert->getChanges();
+        $previous = $this->auditValues($alert, array_intersect_key($alert->getRawOriginal(), $alert->getChanges()));
+        $new = $this->auditValues($alert, $alert->getChanges());
 
         if ($new === []) {
             return;
@@ -94,7 +97,7 @@ final class PanelAlertObserver
 
     public function deleted(PanelAlert $alert): void
     {
-        $snapshot = $alert->getAttributes();
+        $snapshot = $this->auditValues($alert, $alert->getAttributes());
         DB::afterCommit(fn () => $this->publish('deleted', $alert, previous: $snapshot, new: null));
     }
 
