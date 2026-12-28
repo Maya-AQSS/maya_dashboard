@@ -142,3 +142,31 @@ it('admite los códigos de idioma del catálogo de Odoo', function (string $loca
         'translations' => ['text' => ['es' => 'Hola', $locale => 'x']],
     ])->assertCreated()->assertJsonPath("data.translations.text.{$locale}", 'x');
 })->with(['va', 'ca_ES', 'zh-Hant']);
+
+// ─── Tamaño ───────────────────────────────────────────────────────────────────
+
+it('limita el tamaño del texto y el número de idiomas, al crear y al editar', function (array $data, ?string $error) {
+    $base = ['severity' => 'low', 'visible_from' => now()->toIso8601String()];
+    $requests = [
+        $this->postJson('/api/v1/panel-alerts', [...$base, ...$data]),
+        ($this->edit)($this->createAlert(), $data),
+    ];
+
+    foreach ($requests as $response) {
+        $error === null ? $response->assertSuccessful() : $response->assertUnprocessable()->assertJsonValidationErrorFor($error);
+    }
+})->with(function () {
+    $locales = fn (int $count, string $text): array => array_merge(['es' => $text], array_combine(
+        array_map(fn (int $n): string => 'x'.chr(97 + $n), range(1, $count - 1)),
+        array_fill(1, $count - 1, $text),
+    ));
+
+    return [
+        'texto en el límite' => [['text' => str_repeat('á', 5000)], null],
+        'texto largo' => [['text' => str_repeat('á', 5001)], 'text'],
+        'traducción en el límite' => [['translations' => ['text' => $locales(10, str_repeat('á', 5000))]], null],
+        'traducción larga' => [['translations' => ['text' => ['es' => 'Aviso', 'va' => str_repeat('á', 5001)]]], 'translations.text.va'],
+        'demasiados idiomas' => [['translations' => ['text' => $locales(11, 'Aviso')]], 'translations.text'],
+        'demasiados idiomas en el botón' => [['text' => 'Aviso', 'translations' => ['text' => ['es' => 'Aviso'], 'action_label' => $locales(11, 'Ver')]], 'translations.action_label'],
+    ];
+});

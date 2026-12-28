@@ -32,6 +32,11 @@ trait ValidatesPanelAlertTranslations
      */
     private const LOCALE_PATTERN = '/^[a-z]{2,3}([_-][A-Za-z0-9]{2,8})?$/';
 
+    /** Con todos sus idiomas, el texto se envía una vez por destinatario. */
+    private const MAX_TEXT = 5000;
+
+    private const MAX_LOCALES = 10;
+
     /**
      * @return array<string, mixed>
      */
@@ -50,9 +55,9 @@ trait ValidatesPanelAlertTranslations
         return [
             'default_locale' => ['sometimes', 'nullable', 'string', 'regex:'.self::LOCALE_PATTERN],
             'translations' => ['sometimes', 'array'],
-            'translations.text' => [$creating ? 'required_without:text' : 'sometimes', 'array', $localeKeys],
-            'translations.text.*' => ['nullable', 'string'],
-            'translations.action_label' => ['sometimes', 'nullable', 'array', $localeKeys],
+            'translations.text' => [$creating ? 'required_without:text' : 'sometimes', 'array', 'max:'.self::MAX_LOCALES, $localeKeys],
+            'translations.text.*' => ['nullable', 'string', 'max:'.self::MAX_TEXT],
+            'translations.action_label' => ['sometimes', 'nullable', 'array', 'max:'.self::MAX_LOCALES, $localeKeys],
             'translations.action_label.*' => ['nullable', 'string', 'max:255'],
         ];
     }

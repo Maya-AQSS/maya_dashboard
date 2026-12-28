@@ -48,7 +48,7 @@ class UpdatePanelAlertRequest extends FormRequest
             : $this->current->visible_from->toIso8601String();
 
         return array_merge([
-            'text' => ['sometimes', 'string'],
+            'text' => ['sometimes', 'string', 'max:'.self::MAX_TEXT],
             'severity' => ['sometimes', 'string', 'in:critical,high,medium,low,info'],
             'action_label' => ['sometimes', 'nullable', 'string', 'max:255'],
             'action_url' => ['sometimes', 'nullable', 'url', 'max:2048'],

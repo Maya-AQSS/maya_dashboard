@@ -35,7 +35,7 @@ class StorePanelAlertRequest extends FormRequest
     {
         return array_merge([
             // `text` legacy: requerido solo si no se envía el mapa translations.text.
-            'text' => ['required_without:translations.text', 'string'],
+            'text' => ['required_without:translations.text', 'string', 'max:'.self::MAX_TEXT],
             'severity' => ['required', 'string', 'in:critical,high,medium,low,info'],
             'action_label' => ['nullable', 'string', 'max:255'],
             'action_url' => ['nullable', 'url', 'max:2048'],
