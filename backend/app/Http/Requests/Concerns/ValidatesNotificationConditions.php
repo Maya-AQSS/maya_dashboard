@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Concerns;
 
+use Closure;
 use Illuminate\Validation\Rule;
 
 /**
@@ -37,36 +38,40 @@ trait ValidatesNotificationConditions
             'conditions.items.*.table' => ['required', 'string', 'max:64', 'regex:/^[a-z_][a-z0-9_]*$/'],
             'conditions.items.*.field' => ['required', 'string', 'max:64', 'regex:/^[a-z_][a-z0-9_]*$/'],
             'conditions.items.*.op' => ['required', 'string', Rule::in(self::CONDITION_OPERATORS)],
-            'conditions.items.*.value' => [
-                'nullable',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    $index = (int) explode('.', $attribute)[2];
-                    $op = $this->input("conditions.items.{$index}.op");
-
-                    if (in_array($op, ['is_null', 'is_not_null'], true)) {
-                        // value must be absent or null
-                        return;
-                    }
-
-                    if ($value === null) {
-                        $fail(__('validation.required', ['attribute' => $attribute]));
-
-                        return;
-                    }
-
-                    if (in_array($op, ['in', 'not_in'], true) && ! is_array($value)) {
-                        $fail(__('validation.array', ['attribute' => $attribute]));
-
-                        return;
-                    }
-
-                    if (in_array($op, ['older_than_days', 'within_days'], true)) {
-                        if (! is_int($value) || $value < 0) {
-                            $fail(__('validation.notification_rule.condition_days_value'));
-                        }
-                    }
-                },
-            ],
+            // En la condición entera, no en `value`: una regla sobre un campo que falta no se ejecuta.
+            'conditions.items.*' => ['array', function (string $attribute, mixed $item, Closure $fail): void {
+                $this->assertConditionValue($attribute.'.value', is_array($item) ? $item : [], $fail);
+            }],
+            'conditions.items.*.value' => ['nullable'],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function assertConditionValue(string $attribute, array $item, Closure $fail): void
+    {
+        $op = $item['op'] ?? null;
+        $value = $item['value'] ?? null;
+
+        if (in_array($op, ['is_null', 'is_not_null'], true)) {
+            return;
+        }
+
+        if ($value === null || $value === []) {
+            $fail($attribute, __('validation.required', ['attribute' => $attribute]));
+
+            return;
+        }
+
+        if (in_array($op, ['in', 'not_in'], true) !== is_array($value)) {
+            $fail($attribute, __(is_array($value) ? 'validation.string' : 'validation.array', ['attribute' => $attribute]));
+
+            return;
+        }
+
+        if (in_array($op, ['older_than_days', 'within_days'], true) && (! is_int($value) || $value < 0)) {
+            $fail($attribute, __('validation.notification_rule.condition_days_value'));
+        }
     }
 }

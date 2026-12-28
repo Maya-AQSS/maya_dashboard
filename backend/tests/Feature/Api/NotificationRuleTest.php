@@ -148,3 +148,37 @@ it('exposes only enabled rules of enabled definitions through the v_notification
     NotificationDefinition::where('key', 'dms.pending_validations_threshold')->update(['enabled' => false]);
     expect(DB::select('SELECT 1 FROM v_notification_rules'))->toHaveCount(0);
 });
+
+it('rechaza una condición sin un valor que sirva a su operador', function (array $condition) {
+    $conditions = ['logic' => 'AND', 'items' => [['table' => 'documents', 'field' => 'status', ...$condition]]];
+    $rule = NotificationRule::factory()->create();
+
+    foreach ([['POST', '/api/v1/notification-rules'], ['PUT', "/api/v1/notification-rules/{$rule->id}"]] as [$verb, $url]) {
+        $this->json($verb, $url, [
+            'evaluator_key' => 'dms.pending_validations_threshold', 'name' => 'Regla', 'schedule_cron' => '0 7 * * *', 'conditions' => $conditions,
+        ])->assertUnprocessable()->assertJsonValidationErrorFor('conditions.items.0.value');
+    }
+})->with([
+    'eq sin valor' => [['op' => 'eq']],
+    'eq con nulo' => [['op' => 'eq', 'value' => null]],
+    'eq con vacío' => [['op' => 'eq', 'value' => '']],
+    'eq con lista' => [['op' => 'eq', 'value' => ['a']]],
+    'in con nulo' => [['op' => 'in', 'value' => null]],
+    'in con lista vacía' => [['op' => 'in', 'value' => []]],
+    'in con texto' => [['op' => 'in', 'value' => 'draft']],
+    'días sin valor' => [['op' => 'within_days']],
+    'días negativos' => [['op' => 'older_than_days', 'value' => -1]],
+]);
+
+it('admite cada operador con su valor', function (array $condition) {
+    $conditions = ['logic' => 'OR', 'items' => [['table' => 'documents', 'field' => 'status', ...$condition]]];
+
+    $this->postJson('/api/v1/notification-rules', [
+        'evaluator_key' => 'dms.pending_validations_threshold', 'name' => 'Regla', 'schedule_cron' => '0 7 * * *', 'conditions' => $conditions,
+    ])->assertCreated();
+
+    expect(NotificationRule::sole()->conditions)->toEqual($conditions);
+})->with([
+    [['op' => 'eq', 'value' => 'draft']], [['op' => 'eq', 'value' => false]], [['op' => 'gt', 'value' => 0]],
+    [['op' => 'in', 'value' => ['a', 'b']]], [['op' => 'is_null']], [['op' => 'is_null', 'value' => null]], [['op' => 'within_days', 'value' => 0]],
+]);
