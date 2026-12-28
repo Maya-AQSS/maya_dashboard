@@ -26,6 +26,7 @@ use Maya\Profile\Repositories\Resolvers\FdwAcademicResolver;
  *     keys, date_keys_handover, date_keys_return,
  *     iban, id_card_rfid,
  *     car_registration_number_1/2/3
+ *   employee_status                  — ok | unavailable (Odoo no responde: `employee` va vacío)
  */
 final class DashboardProfileResolver implements UserProfileResolverInterface
 {
@@ -45,7 +46,10 @@ final class DashboardProfileResolver implements UserProfileResolverInterface
             email: $dto->email,
             name: $dto->name,
             locale: $dto->locale,
-            extra: array_merge($dto->extra, ['employee' => $employeeData]),
+            extra: array_merge($dto->extra, [
+                'employee' => $employeeData ?? EmployeeProfileReader::empty(),
+                'employee_status' => $employeeData === null ? 'unavailable' : 'ok',
+            ]),
         );
     }
 

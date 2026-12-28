@@ -29,6 +29,8 @@ beforeEach(function () {
         'auth.jwt_issuer' => 'https://keycloak.test/realms/maya',
         'auth.jwt_audience' => 'maya-dashboard',
         'broadcasting.default' => 'null',
+        // El perfil de empleado se guarda cifrado.
+        'app.key' => 'base64:'.base64_encode(str_repeat('k', 32)),
     ]);
     Cache::purge('array');
 

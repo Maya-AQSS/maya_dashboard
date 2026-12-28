@@ -116,6 +116,8 @@ return [
         'module_context_unavailable' => 'El contexto de módulos no está disponible.',
     ],
 
+    'iban' => 'El IBAN no es válido.',
+
     'cron' => [
         'invalid' => 'La expresión cron no es válida.',
         'never_runs' => 'La expresión cron no coincide con ninguna fecha posible.',

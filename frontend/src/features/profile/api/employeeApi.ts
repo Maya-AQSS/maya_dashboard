@@ -17,7 +17,11 @@ export interface EmployeeData {
   car_registration_number_3: string | null
 }
 
-type MeProfileWithEmployee = MeProfile & { employee?: EmployeeData | null }
+type MeProfileWithEmployee = MeProfile & {
+  employee?: EmployeeData | null
+  /** `unavailable`: Odoo no responde y `employee` llega vacío, no es que no haya datos. */
+  employee_status?: 'ok' | 'unavailable'
+}
 
 /**
  * Datos del empleado que devuelve `GET /me` bajo la clave `employee`
@@ -28,6 +32,7 @@ type MeProfileWithEmployee = MeProfile & { employee?: EmployeeData | null }
  */
 export function useMyEmployeeData(): {
   data: EmployeeData | null
+  unavailable: boolean
   /** Refleja en el perfil ya cargado los campos recién guardados. */
   applyChanges: (changes: Partial<EmployeeData>) => void
 } {
@@ -43,5 +48,9 @@ export function useMyEmployeeData(): {
     [current, setProfile],
   )
 
-  return { data: current?.employee ?? null, applyChanges }
+  return {
+    data: current?.employee ?? null,
+    unavailable: current?.employee_status === 'unavailable',
+    applyChanges,
+  }
 }

@@ -115,6 +115,7 @@
       "carRegistrationFormat": "Registration must have 4 digits and 3 letters (e.g. 1234ABC)."
     },
     "employeeData": "Work data",
+    "employeeUnavailable": "Your employee data is not available right now. Try again later.",
     "positionType": "Position type",
     "supervisor": "Supervisor",
     "mentor": "Mentor",

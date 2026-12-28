@@ -115,6 +115,7 @@
       "carRegistrationFormat": "La matrícula ha de tindre 4 números i 3 lletres (ex: 1234ABC)."
     },
     "employeeData": "Dades laborals",
+    "employeeUnavailable": "Les teues dades d’empleat no estan disponibles ara mateix. Torna-ho a provar més tard.",
     "positionType": "Tipus de plaça",
     "supervisor": "Responsable",
     "mentor": "Mentor/a",
