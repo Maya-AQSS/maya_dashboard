@@ -12,6 +12,7 @@ use App\Services\Contracts\NotificationDefinitionServiceInterface;
 use App\Services\Contracts\NotificationIngestionServiceInterface;
 use App\Support\NotificationContent;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
 use Maya\Messaging\Support\MessagingConfig;
@@ -58,6 +59,10 @@ class NotificationIngestionService implements NotificationIngestionServiceInterf
 
             $definition = $this->definitions->findByKey($dto->type);
 
+            if ($definition !== null && ! $this->sameApp($dto->app, $definition->sourceApp)) {
+                throw new InvalidArgumentException("el tipo de aviso es de {$definition->sourceApp}, no de quien lo envía");
+            }
+
             $titleKey = $dto->titleKey ?? $definition?->titleKey;
             $bodyKey = $dto->bodyKey ?? $definition?->bodyKey;
 
@@ -100,7 +105,9 @@ class NotificationIngestionService implements NotificationIngestionServiceInterf
         // URL: explícita del payload, o resuelta desde el url_template de la definición.
         $url = $dto->url ?? NotificationContent::resolveUrl($definition?->urlTemplate, $dto->params);
 
-        if ($url === null && filled($definition?->urlTemplate)) {
+        if ($dto->urlRejected) {
+            $this->log('medium', 'Notification link rejected: not a path nor http(s).', self::CODE_LINK_DROPPED, $messageId, $dto);
+        } elseif ($url === null && filled($definition?->urlTemplate)) {
             $this->log('low', 'Notification saved without link: params missing.', self::CODE_LINK_DROPPED, $messageId, $dto, [
                 'url_template' => $definition->urlTemplate,
             ]);
@@ -151,6 +158,14 @@ class NotificationIngestionService implements NotificationIngestionServiceInterf
                 'notification_id' => $notification->id,
             ]);
         }
+    }
+
+    /**
+     * Las reglas programadas de maya_dms firman como `dms`; el resto de los avisos, con el nombre entero.
+     */
+    private function sameApp(string $sender, string $owner): bool
+    {
+        return Str::after($sender, 'maya-') === Str::after($owner, 'maya-');
     }
 
     /**

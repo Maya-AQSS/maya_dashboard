@@ -75,7 +75,7 @@ it('el catálogo solo enseña las aplicaciones activas con permiso, y filtra las
 });
 
 it('el recordatorio de fichaje sale una sola vez al día', function () {
-    NotificationDefinition::factory()->create(['key' => 'attendance.not_clocked_in']);
+    NotificationDefinition::factory()->create(['key' => 'attendance.not_clocked_in', 'source_app' => 'maya-dashboard']);
 
     $this->postJson('/api/v1/notifications/attendance-reminder')->assertOk()->assertJsonPath('data.reminded', true);
     $this->postJson('/api/v1/notifications/attendance-reminder')->assertOk()->assertJsonPath('data.reminded', false);

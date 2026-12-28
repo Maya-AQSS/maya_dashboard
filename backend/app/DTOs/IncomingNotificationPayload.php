@@ -22,6 +22,12 @@ readonly class IncomingNotificationPayload
 
     private const SCOPES = ['user', 'dashboard', 'both'];
 
+    /**
+     * Una ruta de la aplicación de destino o una dirección http(s). `//sitio` y `/\\sitio` no son rutas:
+     * el navegador los lee como otra dirección, también con un salto de línea por medio.
+     */
+    private const LINK = '~^(/(?![/\\\\])|https?://)[^\x00-\x1F\x7F]*$~iD';
+
     public string $app;
 
     public string $type;
@@ -43,6 +49,9 @@ readonly class IncomingNotificationPayload
     public ?string $severity;
 
     public ?string $url;
+
+    /** Traía un enlace que no se admite: el aviso se guarda sin él. */
+    public bool $urlRejected;
 
     /** @var list<string> */
     public array $channels;
@@ -83,7 +92,9 @@ readonly class IncomingNotificationPayload
         $this->body = $this->text($data, 'body') ?? '';
         $this->titleKey = $this->text($data, 'title_key', 200);
         $this->bodyKey = $this->text($data, 'body_key', 200);
-        $this->url = $this->text($data, 'url', 2048);
+        $url = $this->text($data, 'url', 2048);
+        $this->urlRejected = $url !== null && preg_match(self::LINK, $url) !== 1;
+        $this->url = $this->urlRejected ? null : $url;
         $this->params = $this->readableParams($data['params'] ?? null);
         $this->channels = is_array($data['channels'] ?? null)
             ? array_values(array_filter($data['channels'], is_string(...)))

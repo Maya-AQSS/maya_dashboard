@@ -7,6 +7,7 @@ use App\Models\Notification;
 use App\Models\NotificationDefinition;
 use App\Models\User;
 use App\Services\Contracts\NotificationIngestionServiceInterface;
+use Database\Seeders\NotificationDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -111,6 +112,63 @@ it('sin un parámetro del enlace, guarda el aviso sin enlace y lo registra', fun
         ->and($this->publishedLogs)->toHaveCount(1)
         ->and($this->publishedLogs[0]['errorCode'])->toBe('LAR-DASH-007')
         ->and($this->publishedLogs[0]['metadata']['url_template'])->toBe('/documents/{document_id}');
+});
+
+// ─── Quién avisa y a dónde lleva ──────────────────────────────────────────────
+
+it('descarta un tipo de aviso que envía otra aplicación', function () {
+    NotificationDefinition::factory()->create(['key' => 'role.assigned', 'source_app' => 'maya-authorization']);
+
+    expect(($this->ingest)(['type' => 'role.assigned', 'app' => 'maya-dms']))->toBeFalse()
+        ->and(($this->ingest)(['type' => 'role.assigned', 'app' => 'maya-authorization'], 'm-2'))->toBeTrue();
+
+    expect(Notification::sole()->message_id)->toBe('m-2')
+        ->and($this->publishedLogs)->toHaveCount(1)
+        ->and($this->publishedLogs[0]['errorCode'])->toBe('LAR-DASH-003')
+        ->and($this->publishedLogs[0]['metadata'])->toMatchArray(['message_id' => 'm-1', 'app' => 'maya-dms', 'type' => 'role.assigned']);
+});
+
+it('admite los avisos de cada aplicación tal como los firma', function (string $app, string $type) {
+    $this->seed(NotificationDefinitionSeeder::class);
+
+    expect(($this->ingest)(['app' => $app, 'type' => $type]))->toBeTrue();
+
+    $this->assertDatabaseCount('notifications', 1);
+})->with([
+    'regla de documentos' => ['dms', 'dms.generic_condition'],
+    'evento de documentos' => ['maya-dms', 'document.published'],
+    'permisos' => ['maya-authorization', 'role.assigned'],
+    'registros' => ['maya-logs', 'logs.error_spike'],
+    'fichaje' => ['maya-dashboard', 'attendance.not_clocked_in'],
+    'tipo sin catálogo' => ['maya-template', 'item.created'],
+]);
+
+it('solo guarda enlaces a una ruta o a una dirección http(s)', function (string $url, bool $valid) {
+    expect(($this->ingest)(['url' => $url]))->toBeTrue();
+
+    expect(Notification::sole()->url)->toBe($valid ? $url : null)
+        ->and(array_column($this->publishedLogs, 'errorCode'))->toBe($valid ? [] : ['LAR-DASH-007']);
+})->with([
+    'ruta' => ['/documents/7?tab=a b#c', true],
+    'raíz' => ['/', true],
+    'https' => ['https://dms.maya.test/documents/7', true],
+    'http en mayúsculas' => ['HTTP://dms.maya.test', true],
+    'javascript' => ['javascript:alert(1)', false],
+    'javascript con espacios' => [" \tjavascript:alert(1)", false],
+    'data' => ['data:text/html,x', false],
+    'otro sitio sin esquema' => ['//sitio.test/x', false],
+    'otro sitio con barra invertida' => ['/\\sitio.test/x', false],
+    'otro sitio con un salto' => ["/\n/sitio.test/x", false],
+    'salto al final' => ["/x\n", false],
+    'texto suelto' => ['documents/7', false],
+]);
+
+it('un enlace que no se admite deja el de su tipo', function () {
+    NotificationDefinition::factory()->create(['key' => 'document.x', 'source_app' => 'maya-dms', 'url_template' => '/documents/{document_id}']);
+
+    expect(($this->ingest)(['type' => 'document.x', 'url' => 'javascript:alert(1)', 'params' => ['document_id' => 7]]))->toBeTrue();
+
+    expect(Notification::sole()->url)->toBe('/documents/7');
 });
 
 // ─── Mensajes que no se pueden guardar ────────────────────────────────────────

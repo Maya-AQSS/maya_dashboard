@@ -36,7 +36,7 @@ final class NotificationSampleService implements NotificationSampleServiceInterf
         }
 
         $payload = [
-            'app' => (string) config('messaging.app'),
+            'app' => $definition->source_app ?? (string) config('messaging.app'),
             'type' => $key,
             'recipient_keycloak_id' => $recipientId,
             'channels' => ['app'],
