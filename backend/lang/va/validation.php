@@ -123,6 +123,10 @@ return [
 
     'panel_alert' => [
         'visible_from_past' => 'La data d\'inici no pot ser anterior a l\'actual.',
+        'visible_until_before_from' => 'La data de fi ha de ser posterior a la d\'inici.',
+        'duration_required' => 'Una alerta que es repetix necessita una duració o una data de fi.',
+        'default_text_required' => 'El text en l\'idioma per defecte és obligatori.',
+        'locale_invalid' => 'El codi d\'idioma no és vàlid.',
     ],
 
     'notification_rule' => [

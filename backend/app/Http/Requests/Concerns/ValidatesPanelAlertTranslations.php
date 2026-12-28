@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Concerns;
 
+use App\Models\PanelAlert;
+use Closure;
 use Illuminate\Contracts\Validation\Validator;
 
 /**
@@ -25,43 +27,64 @@ use Illuminate\Contracts\Validation\Validator;
 trait ValidatesPanelAlertTranslations
 {
     /**
+     * Forma de un código de idioma, no una lista: los que se ofrecen salen del catálogo de Odoo.
+     * Doce caracteres como mucho, que es lo que admiten las columnas.
+     */
+    private const LOCALE_PATTERN = '/^[a-z]{2,3}([_-][A-Za-z0-9]{2,8})?$/';
+
+    /**
      * @return array<string, mixed>
      */
     protected function translationRules(bool $creating): array
     {
+        $localeKeys = function (string $attribute, mixed $value, Closure $fail): void {
+            foreach (is_array($value) ? array_keys($value) : [] as $locale) {
+                if (preg_match(self::LOCALE_PATTERN, (string) $locale) !== 1) {
+                    $fail(__('validation.panel_alert.locale_invalid'));
+
+                    return;
+                }
+            }
+        };
+
         return [
-            'default_locale' => ['sometimes', 'nullable', 'string', 'max:12'],
+            'default_locale' => ['sometimes', 'nullable', 'string', 'regex:'.self::LOCALE_PATTERN],
             'translations' => ['sometimes', 'array'],
-            'translations.text' => [$creating ? 'required_without:text' : 'sometimes', 'array'],
+            'translations.text' => [$creating ? 'required_without:text' : 'sometimes', 'array', $localeKeys],
             'translations.text.*' => ['nullable', 'string'],
-            'translations.action_label' => ['sometimes', 'nullable', 'array'],
+            'translations.action_label' => ['sometimes', 'nullable', 'array', $localeKeys],
             'translations.action_label.*' => ['nullable', 'string', 'max:255'],
         ];
     }
 
     /**
-     * Exige que el idioma por defecto tenga texto no vacío cuando se usa el
-     * formato `translations`.
+     * Exige que el idioma por defecto tenga texto: el que llega en `translations` o, si solo se
+     * cambia el idioma por defecto de una alerta, el que ya tenía guardado.
      */
-    protected function assertDefaultLocaleTextPresent(Validator $validator): void
+    protected function assertDefaultLocaleTextPresent(Validator $validator, ?PanelAlert $current = null): void
     {
-        $data = $this->all();
-        $textMap = $data['translations']['text'] ?? null;
+        $currentDefault = $current->default_locale ?? 'es';
+        $default = $this->filled('default_locale') && is_string($this->input('default_locale'))
+            ? $this->input('default_locale')
+            : $currentDefault;
 
-        if (! is_array($textMap)) {
-            return; // formato legacy o campo ausente: lo cubren las reglas base
+        $texts = $this->input('translations.text');
+
+        if (is_array($texts)) {
+            $value = $texts[$default] ?? null;
+            if (! is_string($value) || trim($value) === '') {
+                $validator->errors()->add("translations.text.$default", __('validation.panel_alert.default_text_required'));
+            }
+
+            return;
         }
 
-        $default = is_string($data['default_locale'] ?? null) && $data['default_locale'] !== ''
-            ? $data['default_locale']
-            : 'es';
+        if ($current === null || $default === $currentDefault || $this->filled('text')) {
+            return;
+        }
 
-        $value = $textMap[$default] ?? null;
-        if (! is_string($value) || trim($value) === '') {
-            $validator->errors()->add(
-                "translations.text.$default",
-                'El texto en el idioma por defecto es obligatorio.',
-            );
+        if ($current->translate('text', $default) === null) {
+            $validator->errors()->add('default_locale', __('validation.panel_alert.default_text_required'));
         }
     }
 }

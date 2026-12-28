@@ -123,6 +123,10 @@ return [
 
     'panel_alert' => [
         'visible_from_past' => 'The start date cannot be in the past.',
+        'visible_until_before_from' => 'The end date must be after the start date.',
+        'duration_required' => 'A recurring alert needs a duration or an end date.',
+        'default_text_required' => 'The text in the default language is required.',
+        'locale_invalid' => 'The language code is not valid.',
     ],
 
     'notification_rule' => [

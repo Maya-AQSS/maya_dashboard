@@ -123,6 +123,10 @@ return [
 
     'panel_alert' => [
         'visible_from_past' => 'La fecha de inicio no puede ser anterior a la actual.',
+        'visible_until_before_from' => 'La fecha de fin tiene que ser posterior a la de inicio.',
+        'duration_required' => 'Una alerta que se repite necesita una duración o una fecha de fin.',
+        'default_text_required' => 'El texto en el idioma por defecto es obligatorio.',
+        'locale_invalid' => 'El código de idioma no es válido.',
     ],
 
     'notification_rule' => [

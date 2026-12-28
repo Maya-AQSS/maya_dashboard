@@ -10,6 +10,7 @@ use App\Http\Requests\Concerns\ValidatesPanelAlertTranslations;
 use App\Rules\RunnableCron;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StorePanelAlertRequest extends FormRequest
 {
@@ -43,7 +44,11 @@ class StorePanelAlertRequest extends FormRequest
             'visible_until' => ['nullable', 'date', 'after:visible_from'],
             // Recurrencia opcional (decisión 1: alertas manuales con cron).
             'schedule_cron' => ['nullable', 'string', 'max:64', new RunnableCron],
-            'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:525600'],
+            // Sin duración ni fin, cada repetición quedaría visible para siempre.
+            'duration_minutes' => [
+                Rule::requiredIf(fn (): bool => $this->filled('schedule_cron') && ! $this->filled('visible_until')),
+                'nullable', 'integer', 'min:1', 'max:525600',
+            ],
         ], $this->translationRules(creating: true), $this->alertAudienceRules());
     }
 
@@ -52,7 +57,11 @@ class StorePanelAlertRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['visible_from.after_or_equal' => __('validation.panel_alert.visible_from_past')];
+        return [
+            'visible_from.after_or_equal' => __('validation.panel_alert.visible_from_past'),
+            'visible_until.after' => __('validation.panel_alert.visible_until_before_from'),
+            'duration_minutes.required' => __('validation.panel_alert.duration_required'),
+        ];
     }
 
     public function withValidator(Validator $validator): void

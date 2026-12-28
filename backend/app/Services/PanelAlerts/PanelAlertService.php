@@ -129,11 +129,11 @@ final class PanelAlertService implements PanelAlertServiceInterface
      *   - Nueva: `translations` = { text: {locale: value}, action_label: {locale: value} }
      *     + `default_locale`.
      *   - Legacy: `text` (string) [+ `action_label`] en un solo idioma → se trata
-     *     como traducción del locale por defecto.
+     *     como traducción del locale por defecto, sin tocar los demás idiomas.
      *
      * Deriva el espejo escalar `text`/`action_label`/`default_locale` (que la
      * pipeline de audiencia y las columnas conservan) y devuelve los mapas por
-     * campo. Un mapa null indica "no provisto" (no tocar en update).
+     * campo. Un mapa null indica "no provisto" (no tocar en update); uno vacío, borrar.
      *
      * @param  array<string, mixed>  $data
      * @return array{0: array<string, mixed>, 1: array<string,string>|null, 2: array<string,string>|null}
@@ -144,32 +144,35 @@ final class PanelAlertService implements PanelAlertServiceInterface
             ? $data['default_locale']
             : ($current->default_locale ?? 'es');
 
-        $textMap = null;
-        $labelMap = null;
+        $stored = $current === null ? ['text' => [], 'action_label' => []] : $this->textsByLocale($current);
+        $given = is_array($data['translations'] ?? null) ? $data['translations'] : [];
 
-        if (isset($data['translations']) && is_array($data['translations'])) {
-            $t = $data['translations'];
-            $textMap = isset($t['text']) && is_array($t['text']) ? $this->cleanMap($t['text']) : null;
-            $labelMap = isset($t['action_label']) && is_array($t['action_label']) ? $this->cleanMap($t['action_label']) : null;
-        } else {
-            // Legacy: texto plano = traducción del idioma por defecto.
-            if (array_key_exists('text', $data) && is_string($data['text'])) {
-                $textMap = [$default => $data['text']];
-            }
-            if (array_key_exists('action_label', $data) && is_string($data['action_label']) && $data['action_label'] !== '') {
-                $labelMap = [$default => $data['action_label']];
-            }
-        }
+        $textMap = match (true) {
+            is_array($given['text'] ?? null) => $this->cleanMap($given['text']),
+            is_string($data['text'] ?? null) => $this->cleanMap([$default => $data['text']] + $stored['text']),
+            default => null,
+        };
+
+        $labelMap = match (true) {
+            array_key_exists('action_label', $given) => $this->cleanMap($given['action_label'] ?? []),
+            ! array_key_exists('action_label', $data) => null,
+            blank($data['action_label']) => [],
+            default => $this->cleanMap([$default => $data['action_label']] + $stored['action_label']),
+        };
 
         unset($data['translations']);
         $data['default_locale'] = $default;
 
-        // Espejo escalar del idioma por defecto (fallback de lectura / email).
-        if ($textMap !== null) {
-            $data['text'] = $textMap[$default] ?? (reset($textMap) ?: '');
+        // Espejo escalar del idioma por defecto (fallback de lectura / email). Cambia también si
+        // solo cambia el idioma por defecto: si no, el texto quedaría en el idioma anterior.
+        $changesDefault = $current !== null && $default !== $current->default_locale;
+
+        if ($textMap !== null || $changesDefault) {
+            $texts = $textMap ?? $this->cleanMap($stored['text']);
+            $data['text'] = $texts[$default] ?? (reset($texts) ?: '');
         }
-        if ($labelMap !== null) {
-            $data['action_label'] = $labelMap[$default] ?? null;
+        if ($labelMap !== null || $changesDefault) {
+            $data['action_label'] = ($labelMap ?? $this->cleanMap($stored['action_label']))[$default] ?? null;
         }
 
         return [$data, $textMap, $labelMap];
@@ -215,22 +218,27 @@ final class PanelAlertService implements PanelAlertServiceInterface
      */
     private function applyVisibilityWindow(array $attributes, ?PanelAlert $current = null): array
     {
-        $duration = $attributes['duration_minutes'] ?? $current?->duration_minutes;
-
-        // Explicit visible_until wins; only auto-compute when absent.
-        $hasExplicitUntil = array_key_exists('visible_until', $attributes)
-            && $attributes['visible_until'] !== null;
-
-        if ($duration === null || $hasExplicitUntil) {
-            return $attributes;
-        }
-
+        $hasExplicitUntil = ($attributes['visible_until'] ?? null) !== null;
+        $duration = array_key_exists('duration_minutes', $attributes)
+            ? $attributes['duration_minutes']
+            : $current?->duration_minutes;
         $from = $attributes['visible_from'] ?? $current?->visible_from;
-        if ($from === null) {
+
+        if ($hasExplicitUntil || $duration === null || $from === null) {
             return $attributes;
         }
 
-        $attributes['visible_until'] = Carbon::parse($from)->addMinutes((int) $duration);
+        $from = Carbon::parse($from);
+
+        // Una edición que no toca la ventana no puede cambiar cuándo caduca la alerta.
+        if ($current !== null
+            && ! array_key_exists('visible_until', $attributes)
+            && $from->equalTo($current->visible_from)
+            && (int) $duration === $current->duration_minutes) {
+            return $attributes;
+        }
+
+        $attributes['visible_until'] = $from->addMinutes((int) $duration);
 
         return $attributes;
     }
