@@ -56,6 +56,7 @@ return [
             'journal_mode' => null,
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'mysql' => [
@@ -111,6 +112,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // El error de una consulta no copia sus valores al log: pueden ser datos personales.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         // Read-only connection to log_mgmt_db used by EvaluateAlertRules.
@@ -130,6 +133,7 @@ return [
             'prefix'   => '',
             'search_path' => 'public',
             'sslmode'     => env('LOG_MGMT_DB_SSLMODE', 'prefer'),
+            'mask_bindings_in_exception_messages' => true,
             // Connection-level statement_timeout as a second line of defense
             // against runaway alert queries; the EvaluateAlertRules command
             // also applies a transaction-local SET LOCAL.
