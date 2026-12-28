@@ -4,10 +4,26 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Maya\Messaging\Contracts\MessagePublisher;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * La comprobación va aquí y no en setUp(): RefreshDatabase, que borra la base entera, se ejecuta
+     * dentro de parent::setUp(). Se mira la conexión y no el entorno porque, con la configuración en
+     * caché, no cuenta phpunit.xml: la suite recibiría la base de desarrollo, y con otro APP_ENV.
+     */
+    protected function refreshApplication(): void
+    {
+        parent::refreshApplication();
+        $database = DB::connection()->getDatabaseName();
+
+        if (! str_ends_with($database, '_test')) {
+            $this->fail("Los tests no deben usar la base [{$database}]. Ejecuta antes `php artisan config:clear`.");
+        }
+    }
+
     /**
      * Ninguna prueba habla con RabbitMQ. Sin esto, cada publicación sin simular intentaba conectar:
      * la suite tardaba de segundos a dos minutos según cómo fallara la conexión.
