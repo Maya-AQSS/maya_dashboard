@@ -152,3 +152,30 @@ NO se registran aquí salvo nota explícita.
 - **Por qué**: eliminar dos funciones casi idénticas con shapes de retorno divergentes contra el mismo endpoint.
 - **Endpoint(s)/pantalla(s) afectados**: `GET /dashboard/user/{id}/applications` — widget de aplicaciones (favoritos, sin filtros) y página de listado (server-side con filtros). URL emitida idéntica en ambos casos.
 - **Impacto en cliente**: ninguno funcional; la forma de respuesta del módulo se homogeneiza a `{ data, meta }`.
+
+## [2026-12] Correcciones de alertas, avisos, perfil y fichajes
+
+- **Fecha**: 2026-12-28
+- **Severidad**: HIGH
+- **Qué cambia para quien llama a la API**:
+  - `POST|PUT /panel-alerts` y `/notification-rules`: un cron que no se entiende o que no se cumple
+    nunca da 422. Una alerta que se repite necesita `duration_minutes` o `visible_until`. Elegir un
+    grupo sin `notify_all` acota la audiencia; antes iba a todos. Si no se puede consultar el contexto
+    académico, 503 (antes, 422). `params: null` en una regla da 422 (antes, 500), y cada condición
+    necesita un valor que sirva a su operador.
+  - `PUT /panel-alerts/{id}`: se puede reenviar la fecha de inicio de una alerta ya empezada; `text`
+    suelto conserva los demás idiomas; guardar sin cambios no vuelve a avisar.
+  - `POST /notifications/fire-sample`: pide `dashboard.panel_alerts.update` y un tipo del catálogo.
+  - `GET /notifications?scope=dashboard`: devuelve los avisos comunes a quien tiene
+    `dashboard.panel_alerts.index`.
+  - `GET /me`: añade `employee_status` (`ok | unavailable`).
+  - `PATCH /me/employee`: el IBAN se valida por país y dígitos de control; vaciar un campo lo vacía.
+  - `POST .../attendances`: ignora `source`; código `unconfirmed` (503) si Odoo registra el fichaje
+    pero su respuesta no se entiende.
+  - `POST .../favorites`: 404 si la aplicación no está activa o el usuario no la puede ver.
+  - `PUT .../dashboard-layout`: admite un panel vacío, con 50 widgets como mucho.
+  - `GET /health/ready`: 503 si Redis no responde.
+- **Auditoría**: fechas en ISO 8601 y JSON decodificado en los dos lados de cada cambio; `notified` y
+  `renotified` llevan `attempted_count` en vez de `recipient_count`; eventos nuevos para tipos de
+  aviso, reglas, favoritos, datos de empleado (solo qué campo) y «marcar todas como leídas».
+- **Base de datos**: columna nueva `panel_alerts.schedule_changed_at`.
