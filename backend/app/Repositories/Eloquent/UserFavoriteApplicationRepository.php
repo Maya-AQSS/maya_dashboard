@@ -19,7 +19,7 @@ final class UserFavoriteApplicationRepository implements UserFavoriteApplication
         $favorites = $user->favoriteApplications();
         ViewPermissionGateQuery::apply($favorites->getQuery(), $userId);
 
-        return $favorites->paginate($perPage);
+        return $favorites->orderBy('applications.name')->orderBy('applications.id')->paginate($perPage);
     }
 
     public function attach(string $userId, int $applicationId): Application

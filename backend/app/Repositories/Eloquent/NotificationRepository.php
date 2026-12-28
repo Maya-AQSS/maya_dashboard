@@ -23,7 +23,7 @@ final class NotificationRepository implements NotificationRepositoryInterface
         $column = in_array($filter->sortBy, $allowedSortColumns, true) ? $filter->sortBy : 'created_at';
         $direction = $filter->sortDir === 'asc' ? 'asc' : 'desc';
 
-        $query = Notification::forRecipient($recipientId)->orderBy($column, $direction);
+        $query = Notification::forRecipient($recipientId)->orderBy($column, $direction)->orderBy('id', $direction);
 
         if ($filter->unreadOnly) {
             $query->unread();

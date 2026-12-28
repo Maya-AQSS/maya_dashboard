@@ -156,3 +156,69 @@ it('si no se puede consultar el contexto académico, da 503 y lo registra', func
     'estudios' => [['audience_kind' => 'academic', 'academic_level' => 'study', 'audience_study_type_id' => 'E', 'audience_study_id' => 'S'], 'studies'],
     'módulos' => [['audience_kind' => 'academic', 'academic_level' => 'module', 'audience_study_type_id' => 'E', 'audience_study_id' => 'S', 'audience_module_id' => 'M'], 'modules'],
 ]);
+
+// ─── Widget ───────────────────────────────────────────────────────────────────
+
+it('el widget muestra solo las alertas vigentes de mi audiencia', function () {
+    DB::table('user_study_types')->insert(['id' => (string) Str::uuid(), 'user_id' => $this->userId, 'study_type_id' => 'E']);
+    DB::table('user_studies')->insert(['id' => (string) Str::uuid(), 'user_id' => $this->userId, 'study_id' => 'S']);
+    DB::table('user_course_modules')->insert(['id' => (string) Str::uuid(), 'user_id' => $this->userId, 'module_id' => 'M']);
+    $academic = fn (string $level, string $type, ?string $study = null, ?string $module = null) => AlertAudienceDto::fromArray([
+        'notify_all' => false, 'audience_kind' => 'academic', 'academic_level' => $level,
+        'audience_study_type_id' => $type, 'audience_study_id' => $study, 'audience_module_id' => $module,
+    ]);
+
+    $this->createAlert(['text' => 'todos']);
+    $this->createAlert(['text' => 'mi equipo', 'audience' => $this->teamAudience('T1')]);
+    $this->createAlert(['text' => 'mi tipo', 'audience' => $academic('study_type', 'E')]);
+    $this->createAlert(['text' => 'mi estudio', 'audience' => $academic('study', 'E', 'S')]);
+    $this->createAlert(['text' => 'mi módulo', 'audience' => $academic('module', 'E', 'S', 'M')]);
+    $this->createAlert(['text' => 'otro equipo', 'audience' => $this->teamAudience('T2')]);
+    $this->createAlert(['text' => 'otro estudio de mi tipo', 'audience' => $academic('study', 'E', 'S2')]);
+    $this->createAlert(['text' => 'otro módulo de mi estudio', 'audience' => $academic('module', 'E', 'S', 'M2')]);
+    $this->createAlert(['text' => 'caducada', 'visible_until' => now()->subMinute()]);
+    $this->createAlert(['text' => 'futura', 'visible_from' => now()->addHour()]);
+    $seen = fn (): array => array_column($this->getJson('/api/v1/panel-alerts/active')->assertOk()->json('data.alerts'), 'text');
+
+    expect($seen())->toEqualCanonicalizing(['todos', 'mi equipo', 'mi tipo', 'mi estudio', 'mi módulo']);
+
+    $this->userId = $this->outsider;
+    expect($seen())->toBe(['todos']);
+});
+
+it('a un usuario inactivo el widget solo le muestra las alertas para todos', function () {
+    DB::table('users')->where('id', $this->userId)->update(['is_active' => false]);
+    $this->createAlert(['text' => 'todos']);
+    $this->createAlert(['text' => 'mi equipo', 'audience' => $this->teamAudience('T1')]);
+
+    $this->getJson('/api/v1/panel-alerts/active')->assertOk()->assertJsonCount(1, 'data.alerts');
+});
+
+it('el widget encuentra mi alerta detrás de sesenta ajenas, sin una consulta por alerta', function () {
+    $this->createAlert(['visible_from' => now()->subDays(2), 'text' => 'mía']);
+    foreach (range(1, 60) as $_) {
+        $this->createAlert(['audience' => $this->teamAudience('T9')]);
+    }
+
+    DB::enableQueryLog();
+    $this->getJson('/api/v1/panel-alerts/active')->assertOk()->assertJsonCount(1, 'data.alerts')->assertJsonPath('data.alerts.0.text', 'mía');
+
+    expect(count(DB::getQueryLog()))->toBeLessThan(10);
+});
+
+it('el widget no consulta los grupos si todas las alertas son para todos', function () {
+    $this->createAlert();
+
+    DB::enableQueryLog();
+    $this->getJson('/api/v1/panel-alerts/active')->assertOk()->assertJsonCount(1, 'data.alerts');
+
+    expect(collect(DB::getQueryLog())->pluck('query')->implode("\n"))->not->toContain('team_members')->not->toContain('user_stud');
+});
+
+it('el widget devuelve como mucho 20 alertas', function () {
+    foreach (range(1, 21) as $_) {
+        $this->createAlert();
+    }
+
+    $this->getJson('/api/v1/panel-alerts/active')->assertOk()->assertJsonCount(20, 'data.alerts');
+});

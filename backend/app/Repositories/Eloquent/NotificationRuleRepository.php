@@ -44,7 +44,7 @@ final class NotificationRuleRepository implements NotificationRuleRepositoryInte
             AccentSearch::apply($query, ['name', 'evaluator_key', 'source_app'], $search);
         }
 
-        $query->orderBy($sortBy, $sortDir);
+        $query->orderBy($sortBy, $sortDir)->orderBy('id');
 
         return $query->paginate($perPage, ['*'], 'page', $page);
     }

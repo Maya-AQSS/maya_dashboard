@@ -50,7 +50,7 @@ final class ApplicationRepository implements ApplicationRepositoryInterface
             'updated_at' => 'applications.updated_at',
             default => 'applications.name',
         };
-        $query = $query->orderBy($orderColumn, $sortDir);
+        $query = $query->orderBy($orderColumn, $sortDir)->orderBy('applications.id');
 
         return $query->paginate($perPage, page: $page);
     }

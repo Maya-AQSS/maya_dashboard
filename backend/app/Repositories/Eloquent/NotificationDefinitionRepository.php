@@ -7,6 +7,7 @@ namespace App\Repositories\Eloquent;
 use App\Models\NotificationDefinition;
 use App\Repositories\Contracts\NotificationDefinitionRepositoryInterface;
 use App\Support\Search\AccentSearch;
+use App\Support\SeverityOrder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -47,7 +48,12 @@ final class NotificationDefinitionRepository implements NotificationDefinitionRe
             AccentSearch::apply($query, ['label', 'key', 'source_app'], $search);
         }
 
-        $query->orderBy($sortBy, $sortDir);
+        if ($sortBy === 'default_severity') {
+            SeverityOrder::apply($query, $sortBy, $sortDir);
+        } else {
+            $query->orderBy($sortBy, $sortDir);
+        }
+        $query->orderBy('id');
 
         return $query->paginate($perPage, ['*'], 'page', $page);
     }
