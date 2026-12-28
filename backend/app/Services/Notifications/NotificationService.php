@@ -30,6 +30,17 @@ final class NotificationService implements NotificationServiceInterface
         );
     }
 
+    /**
+     * @return PaginatedDto<NotificationDto>
+     */
+    public function paginateShared(NotificationFilterDto $filter): PaginatedDto
+    {
+        return PaginatedDto::fromPaginator(
+            $this->notifications->paginateShared($filter),
+            fn (Notification $n): NotificationDto => NotificationDto::fromModel($n),
+        );
+    }
+
     public function find(string $recipientId, int $notificationId): NotificationDto
     {
         return NotificationDto::fromModel(

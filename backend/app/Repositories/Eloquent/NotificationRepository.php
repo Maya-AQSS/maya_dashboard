@@ -10,7 +10,9 @@ use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Support\Search\AccentSearch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 
 final class NotificationRepository implements NotificationRepositoryInterface
 {
@@ -20,11 +22,28 @@ final class NotificationRepository implements NotificationRepositoryInterface
 
     public function paginateForRecipient(string $recipientId, NotificationFilterDto $filter): LengthAwarePaginator
     {
+        return $this->paginateFiltered(Notification::forRecipient($recipientId), $filter);
+    }
+
+    public function paginateShared(NotificationFilterDto $filter): LengthAwarePaginator
+    {
+        return $this->paginateFiltered(
+            Notification::query()->whereNull('recipient_id')->where('scope', 'dashboard'),
+            $filter,
+        );
+    }
+
+    /**
+     * @param  Builder<Notification>  $query
+     * @return LengthAwarePaginator<Notification>
+     */
+    private function paginateFiltered(Builder $query, NotificationFilterDto $filter): LengthAwarePaginator
+    {
         $allowedSortColumns = ['created_at', 'read_at'];
         $column = in_array($filter->sortBy, $allowedSortColumns, true) ? $filter->sortBy : 'created_at';
         $direction = $filter->sortDir === 'asc' ? 'asc' : 'desc';
 
-        $query = Notification::forRecipient($recipientId)->orderBy($column, $direction)->orderBy('id', $direction);
+        $query->orderBy($column, $direction)->orderBy('id', $direction);
 
         if ($filter->unreadOnly) {
             $query->unread();
@@ -51,11 +70,13 @@ final class NotificationRepository implements NotificationRepositoryInterface
         }
 
         if ($filter->dateFrom !== null) {
-            $query->where('created_at', '>=', $filter->dateFrom);
+            $query->where('created_at', '>=', Carbon::parse($filter->dateFrom));
         }
 
         if ($filter->dateTo !== null) {
-            $query->where('created_at', '<=', $filter->dateTo.' 23:59:59');
+            $until = Carbon::parse($filter->dateTo);
+            // Una fecha sin hora incluye todo ese día.
+            $query->where('created_at', '<=', $until->isStartOfDay() ? $until->endOfDay() : $until);
         }
 
         if ($filter->scope !== null && $filter->scope !== '') {

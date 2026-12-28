@@ -18,6 +18,13 @@ interface NotificationRepositoryInterface
     public function paginateForRecipient(string $recipientId, NotificationFilterDto $filter): LengthAwarePaginator;
 
     /**
+     * Avisos comunes del panel (scope=dashboard): sin destinatario, los mismos para todos.
+     *
+     * @return LengthAwarePaginator<Notification>
+     */
+    public function paginateShared(NotificationFilterDto $filter): LengthAwarePaginator;
+
+    /**
      * Localiza una notificación del destinatario o lanza 404.
      */
     public function findForRecipientOrFail(string $recipientId, int $notificationId): Notification;

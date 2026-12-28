@@ -18,6 +18,9 @@ use Maya\Profile\Controllers\LanguageController;
 use Maya\Profile\Controllers\MeController;
 use Maya\Profile\Routing\AcademicContextRoutes;
 
+// Dieciocho cifras caben en un bigint: un id más largo es un 404, no un error de la base.
+Route::pattern('id', '[0-9]{1,18}');
+
 Route::middleware(['auth.keycloak', 'user.owns.resource'])
     ->prefix('v1/dashboard/user/{user}')
     ->group(function () {
@@ -62,12 +65,12 @@ Route::middleware('auth.keycloak')->prefix('v1')->group(function () {
 Route::middleware('auth.keycloak')->prefix('v1/notifications')->group(function () {
     Route::get('/',                [NotificationController::class, 'index'])->middleware('permission:dashboard.notifications.index');
     Route::get('/unread-count',    [NotificationController::class, 'unreadCount'])->middleware('permission:dashboard.notifications.index');
-    Route::get('/{id}',            [NotificationController::class, 'show'])->whereNumber('id')->middleware('permission:dashboard.notifications.show');
+    Route::get('/{id}',            [NotificationController::class, 'show'])->middleware('permission:dashboard.notifications.show');
     Route::post('/mark-all-read',  [NotificationController::class, 'markAllRead'])->middleware('permission:dashboard.notifications.update');
-    Route::post('/{id}/read',      [NotificationController::class, 'markRead'])->whereNumber('id')->middleware('permission:dashboard.notifications.update');
-    Route::post('/{id}/acknowledge', [NotificationController::class, 'acknowledge'])->whereNumber('id')->middleware('permission:dashboard.notifications.update');
-    Route::post('/{id}/resolve',   [NotificationController::class, 'resolve'])->whereNumber('id')->middleware('permission:dashboard.notifications.update');
-    Route::delete('/{id}',         [NotificationController::class, 'destroy'])->whereNumber('id')->middleware('permission:dashboard.notifications.update');
+    Route::post('/{id}/read',      [NotificationController::class, 'markRead'])->middleware('permission:dashboard.notifications.update');
+    Route::post('/{id}/acknowledge', [NotificationController::class, 'acknowledge'])->middleware('permission:dashboard.notifications.update');
+    Route::post('/{id}/resolve',   [NotificationController::class, 'resolve'])->middleware('permission:dashboard.notifications.update');
+    Route::delete('/{id}',         [NotificationController::class, 'destroy'])->middleware('permission:dashboard.notifications.update');
     // Login-triggered: emite recordatorio si no has fichado hoy (idempotente).
     Route::post('/attendance-reminder', [AttendanceReminderController::class, 'check'])->middleware('permission:dashboard.notifications.index');
     // «Probar» del catálogo de alertas: la muestra llega solo a quien la pide.
@@ -77,16 +80,16 @@ Route::middleware('auth.keycloak')->prefix('v1/notifications')->group(function (
 // Notification definitions — system notification catalog (Alerts panel toggle).
 Route::middleware('auth.keycloak')->prefix('v1/notification-definitions')->group(function () {
     Route::get('/',       [NotificationDefinitionController::class, 'index'])->middleware('permission:dashboard.panel_alerts.index');
-    Route::put('/{id}',   [NotificationDefinitionController::class, 'update'])->whereNumber('id')->middleware('permission:dashboard.panel_alerts.update');
+    Route::put('/{id}',   [NotificationDefinitionController::class, 'update'])->middleware('permission:dashboard.panel_alerts.update');
 });
 
 // Notification rules — configurable scheduled-rule instances (level B).
 Route::middleware('auth.keycloak')->prefix('v1/notification-rules')->group(function () {
     Route::get('/',       [NotificationRuleController::class, 'index'])->middleware('permission:dashboard.panel_alerts.index');
     Route::post('/',      [NotificationRuleController::class, 'store'])->middleware('permission:dashboard.panel_alerts.create');
-    Route::get('/{id}',   [NotificationRuleController::class, 'show'])->whereNumber('id')->middleware('permission:dashboard.panel_alerts.show');
-    Route::put('/{id}',   [NotificationRuleController::class, 'update'])->whereNumber('id')->middleware('permission:dashboard.panel_alerts.update');
-    Route::delete('/{id}', [NotificationRuleController::class, 'destroy'])->whereNumber('id')->middleware('permission:dashboard.panel_alerts.delete');
+    Route::get('/{id}',   [NotificationRuleController::class, 'show'])->middleware('permission:dashboard.panel_alerts.show');
+    Route::put('/{id}',   [NotificationRuleController::class, 'update'])->middleware('permission:dashboard.panel_alerts.update');
+    Route::delete('/{id}', [NotificationRuleController::class, 'destroy'])->middleware('permission:dashboard.panel_alerts.delete');
 });
 
 // Panel Alerts (manual alerts for dashboard widget + bell)
@@ -94,9 +97,9 @@ Route::middleware('auth.keycloak')->prefix('v1/panel-alerts')->group(function ()
     Route::get('/active', [PanelAlertController::class, 'activeForWidget']); // widget, no permission needed
     Route::get('/',        [PanelAlertController::class, 'index'])->middleware('permission:dashboard.panel_alerts.index');
     Route::post('/',       [PanelAlertController::class, 'store'])->middleware('permission:dashboard.panel_alerts.create');
-    Route::get('/{id}',    [PanelAlertController::class, 'show'])->whereNumber('id')->middleware('permission:dashboard.panel_alerts.show');
-    Route::put('/{id}',    [PanelAlertController::class, 'update'])->whereNumber('id')->middleware('permission:dashboard.panel_alerts.update');
-    Route::delete('/{id}', [PanelAlertController::class, 'destroy'])->whereNumber('id')->middleware('permission:dashboard.panel_alerts.delete');
+    Route::get('/{id}',    [PanelAlertController::class, 'show'])->middleware('permission:dashboard.panel_alerts.show');
+    Route::put('/{id}',    [PanelAlertController::class, 'update'])->middleware('permission:dashboard.panel_alerts.update');
+    Route::delete('/{id}', [PanelAlertController::class, 'destroy'])->middleware('permission:dashboard.panel_alerts.delete');
 });
 
 Route::prefix('v1/health')->controller(HealthCheckController::class)->group(function () {

@@ -26,7 +26,9 @@ class NotificationController extends Controller
     {
         $recipientId = (string) $this->resolveKeycloakUser($request)->id;
 
-        $page = $this->notifications->paginate($recipientId, $request->toFilterDto());
+        $page = $request->wantsShared()
+            ? $this->notifications->paginateShared($request->toFilterDto())
+            : $this->notifications->paginate($recipientId, $request->toFilterDto());
 
         return $this->paginated($page, NotificationResource::class, $request);
     }
