@@ -179,3 +179,26 @@ NO se registran aquí salvo nota explícita.
   `renotified` llevan `attempted_count` en vez de `recipient_count`; eventos nuevos para tipos de
   aviso, reglas, favoritos, datos de empleado (solo qué campo) y «marcar todas como leídas».
 - **Base de datos**: columna nueva `panel_alerts.schedule_changed_at`.
+
+## [2026-12] Seguridad de alertas, avisos, reglas y fichajes
+
+- **Fecha**: 2026-12-28
+- **Severidad**: HIGH
+- **Qué cambia para quien llama a la API**:
+  - `/notification-rules`: pide `dashboard.panel_alert_rules.*` en vez de `dashboard.panel_alerts.*`.
+    `conditions` y `params.recipient_column` solo admiten las tablas, campos y columnas de
+    `NotificationConditionCatalog`, los que ofrece el formulario; `params.max_rows`, de 1 a 1000. Fuera
+    de eso, 422.
+  - `GET /panel-alerts/active`: solo `id`, `text`, `default_locale`, `translations`, `severity`,
+    `action_label`, `action_url`, `visible_from` y `visible_until`.
+  - `POST|PUT /panel-alerts`: 5000 caracteres por idioma, 10 idiomas y enlace `http` o `https`.
+  - `POST .../favorites`: 404 también si la aplicación no existe (antes, 422).
+  - `GET .../attendances` y `.../bookings`: 422 con una fecha anterior a 1900.
+  - `POST .../attendances` y `.../check-out`: `unconfirmed` en vez de `unavailable` si Odoo no contesta a
+    tiempo, corta la conexión o da un 5xx.
+- **Mensajes de `notifications.ingest`**: un tipo del catálogo solo lo envía su aplicación (`dms` vale por
+  `maya-dms`); un enlace que no es una ruta ni `http(s)` se quita; un `message_id` ya recibido no cambia el
+  aviso; con destinatario, el aviso solo se emite por su canal, sea cual sea `scope`.
+- **Reverb**: nadie más que el servidor emite; 60 mensajes por minuto y conexión, y cada conexión dura como
+  mucho 15 minutos (`REVERB_MAX_CONNECTION_SECONDS`).
+- **Auditoría**: el autor sale del token, y cada cambio lleva dirección y navegador.
