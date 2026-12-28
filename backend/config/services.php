@@ -44,7 +44,7 @@ return [
     'odoo' => [
         'url' => env('ODOO_URL'),
         'attendance_api_key' => env('ODOO_ATTENDANCE_API_KEY'),
-        // terminal_id de los fichajes del dashboard en Odoo, si la petición no trae `source`
+        // terminal_id de los fichajes del dashboard en Odoo
         'attendance_terminal_id' => env('ODOO_ATTENDANCE_TERMINAL_ID', 'dashboard'),
         'timeout' => (float) env('ODOO_TIMEOUT', 5),
     ],

@@ -8,7 +8,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Odoo no registró el fichaje. `reason` es la clave de traducción (`attendance.<reason>`) y fija el
+ * El fichaje no se registró, o no se puede confirmar que sí. `reason` es la clave de traducción (`attendance.<reason>`) y fija el
  * estado HTTP que devuelve el dashboard.
  */
 final class AttendanceWriteException extends RuntimeException
@@ -24,6 +24,9 @@ final class AttendanceWriteException extends RuntimeException
 
     /** Odoo no responde, no está configurado o rechaza la petición del dashboard. */
     public const UNAVAILABLE = 'unavailable';
+
+    /** Odoo dice que lo ha registrado (201), pero su respuesta no se entiende. */
+    public const UNCONFIRMED = 'unconfirmed';
 
     private function __construct(
         public readonly string $reason,
@@ -51,6 +54,11 @@ final class AttendanceWriteException extends RuntimeException
     public static function unavailable(string $detail, ?Throwable $previous = null): self
     {
         return new self(self::UNAVAILABLE, 'Odoo: '.$detail, $previous);
+    }
+
+    public static function unconfirmed(string $detail, ?Throwable $previous = null): self
+    {
+        return new self(self::UNCONFIRMED, 'Odoo: '.$detail, $previous);
     }
 
     public function httpStatus(): int

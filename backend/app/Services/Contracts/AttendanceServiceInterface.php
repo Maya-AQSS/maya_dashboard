@@ -15,13 +15,13 @@ interface AttendanceServiceInterface
     public function listForUserOnDate(string $userId, string $dateYmd): array;
 
     /**
-     * Registra la entrada del usuario en Odoo con la hora de ahora (la pone Odoo). `source` es el
-     * origen que se guarda como terminal del fichaje; por defecto, el del dashboard.
+     * Registra la entrada del usuario en Odoo con la hora de ahora (la pone Odoo) y el terminal del
+     * dashboard.
      *
-     * @throws AttendanceWriteException si ya hay una entrada abierta hoy, el usuario no es empleado o
-     *                                  Odoo no está disponible
+     * @throws AttendanceWriteException si ya hay una entrada abierta hoy, el usuario no es empleado,
+     *                                  Odoo no está disponible o no confirma el fichaje
      */
-    public function clockIn(string $userId, ?string $source = null): AttendanceDto;
+    public function clockIn(string $userId): AttendanceDto;
 
     /**
      * Registra la salida del usuario en Odoo con la hora de ahora y devuelve el tramo que cierra.

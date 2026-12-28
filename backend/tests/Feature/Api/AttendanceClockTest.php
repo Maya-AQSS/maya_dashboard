@@ -8,6 +8,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Maya\Auth\Middleware\JwtMiddleware;
 
 // Registro de fichajes (D21): el dashboard llama a POST /api/v1/attendance/clock de maya_attendance
@@ -78,24 +79,15 @@ it('clocks in through the Odoo endpoint with the sub of the token', function () 
     Http::assertSent(fn (HttpRequest $request) => sentToOdoo($request, $this->userId, 'I', 'dashboard'));
 });
 
-it('sends the source as terminal_id', function () {
-    Http::fake(['*' => Http::response(odooClockIn(terminal: 'mobile'), 201)]);
+it('el terminal es siempre el del dashboard, diga lo que diga la petición', function (mixed $source) {
+    Http::fake(['*' => Http::response(odooClockIn(), 201)]);
 
-    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", ['source' => 'mobile'])
+    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", ['source' => $source])
         ->assertStatus(201)
-        ->assertJsonFragment(['source' => 'mobile']);
+        ->assertJsonFragment(['source' => 'dashboard']);
 
-    Http::assertSent(fn (HttpRequest $request) => sentToOdoo($request, $this->userId, 'I', 'mobile'));
-});
-
-it('rejects a source longer than 64 chars without calling Odoo', function () {
-    Http::fake();
-
-    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", ['source' => str_repeat('a', 65)])
-        ->assertStatus(422);
-
-    Http::assertNothingSent();
-});
+    Http::assertSent(fn (HttpRequest $request) => sentToOdoo($request, $this->userId, 'I', 'dashboard'));
+})->with(['el del torno' => 'TORNO-1', 'uno muy largo' => str_repeat('a', 65)]);
 
 it('returns 409 when Odoo already has an open check-in today', function () {
     Http::fake(['*' => Http::response(odooError('ALREADY_CHECKED_IN'), 409)]);
@@ -138,12 +130,35 @@ it('returns 503 when the Odoo response is cut off halfway', function () {
         ->assertJson(['code' => 'unavailable']);
 });
 
-it('returns 503 when Odoo answers 201 without the attendance', function () {
-    Http::fake(['*' => Http::response(['success' => true], 201)]);
+it('si Odoo responde 201 y no se entiende, dice que puede estar registrado', function (Closure $odoo) {
+    Log::spy();
+    Http::fake(['*' => $odoo]);
 
     $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", [])
         ->assertStatus(503)
+        ->assertJson(['code' => 'unconfirmed', 'message' => __('attendance.unconfirmed')]);
+
+    Log::shouldHaveReceived('error')->once()->withArgs(
+        fn (string $message, array $context): bool => $context['user_id'] === $this->userId && $context['type'] === 'I',
+    );
+})->with([
+    'sin el fichaje' => [fn () => Http::response(['success' => true], 201)],
+    'hora ilegible' => [fn () => Http::response(odooClockIn(checkTime: 'no-es-una-hora'), 201)],
+    'cuerpo que no es JSON' => [fn () => Http::response('<html>', 201)],
+    'cuerpo cortado' => [fn () => throw new RequestException(new Response(new Psr7Response(201)))],
+]);
+
+it('un fallo antes de registrar dice quién fichaba y qué', function () {
+    Log::spy();
+    Http::fake(['*' => Http::failedConnection()]);
+
+    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances/check-out")
+        ->assertStatus(503)
         ->assertJson(['code' => 'unavailable']);
+
+    Log::shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $message, array $context): bool => $context['user_id'] === $this->userId && $context['type'] === 'O',
+    );
 });
 
 it('returns 503 without calling Odoo when it is not configured', function () {
@@ -208,5 +223,5 @@ it('returns 503 from check-out when Odoo omits the closed check-in', function ()
 
     $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances/check-out")
         ->assertStatus(503)
-        ->assertJson(['code' => 'unavailable']);
+        ->assertJson(['code' => 'unconfirmed']);
 });

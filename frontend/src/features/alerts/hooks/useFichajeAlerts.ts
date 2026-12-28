@@ -30,7 +30,7 @@ interface UseFichajeAlertsReturn {
  * server-side: si el usuario ya tiene un check-in hoy, aparece "Fichado a las
  * HH:MM"; si no, aparece "No has fichado hoy" con el botón "Fichar".
  *
- * Al pulsar "Fichar" se invoca POST /attendances; tras éxito invalidamos las
+ * Al pulsar "Fichar" se invoca POST /attendances; al terminar invalidamos las
  * queries `daily-fichajes` para forzar refetch y que la alerta cambie
  * automáticamente sin tocar estado local.
  */
@@ -56,7 +56,8 @@ export function useFichajeAlerts(): UseFichajeAlertsReturn {
       if (!userId) throw new Error('dashboard.fichaje.errorLoad')
       return postClockIn(userId)
     },
-    onSuccess: () => {
+    // También si falla: Odoo puede haberlo registrado sin llegar a confirmarlo.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['daily-fichajes', userId, todayKey] })
     },
   })

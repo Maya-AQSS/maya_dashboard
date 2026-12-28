@@ -408,6 +408,7 @@ function DailyFichajesWidget() {
   }, 0)
 
   // ── Mutaciones clock-in / clock-out ─────────────────────────────────────
+  // Se recargan los fichajes también si falla: Odoo puede haberlo registrado sin confirmarlo.
   const invalidateToday = (): void => {
     void queryClient.invalidateQueries({
       queryKey: ['daily-fichajes', userId, selectedYmd],
@@ -419,7 +420,7 @@ function DailyFichajesWidget() {
       if (!userId) throw new Error('dashboard.fichaje.errorLoad')
       return postClockIn(userId)
     },
-    onSuccess: invalidateToday,
+    onSettled: invalidateToday,
   })
 
   const clockOutMutation = useMutation({
@@ -427,7 +428,7 @@ function DailyFichajesWidget() {
       if (!userId) throw new Error('dashboard.fichaje.errorLoad')
       return postClockOut(userId)
     },
-    onSuccess: invalidateToday,
+    onSettled: invalidateToday,
   })
 
   const clockPending = clockInMutation.isPending || clockOutMutation.isPending
@@ -475,6 +476,11 @@ function DailyFichajesWidget() {
   const showLowerSection = pairs.length > 0
   const showClockCTA = isSelectedToday
   const mutationError = clockInMutation.error ?? clockOutMutation.error
+  const clockErrorMessage = mutationError && (
+    <span className="text-2xs text-danger" role="alert">
+      {mutationError.message.startsWith('dashboard.') ? t(mutationError.message) : mutationError.message}
+    </span>
+  )
 
   return (
     <div className="h-full flex flex-col p-2 sm:p-3">
@@ -550,6 +556,7 @@ function DailyFichajesWidget() {
             <p className="text-xs text-text-secondary dark:text-text-dark-secondary text-center">
               {t('dashboard.fichaje.noEntries')}
             </p>
+            {showClockCTA && clockErrorMessage}
             {showClockCTA && (
               <Button
                 variant="primary"
@@ -660,11 +667,7 @@ function DailyFichajesWidget() {
       {/* ── CTA inferior cuando ya hay fichajes hoy ─────────────────────── */}
       {!loading && !error && showLowerSection && showClockCTA && (
         <div className="pt-3 mt-3 border-t border-ui-border-l dark:border-ui-dark-border flex items-center justify-end gap-3">
-          {mutationError instanceof Error && (
-            <span className="text-2xs text-danger" role="alert">
-              {mutationError.message}
-            </span>
-          )}
+          {clockErrorMessage}
           <Button
             variant={hasOpenPair ? 'outline' : 'primary'}
             size="sm"

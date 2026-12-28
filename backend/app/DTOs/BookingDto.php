@@ -48,7 +48,8 @@ final readonly class BookingDto
             startAt: self::toIso($row['start_at'] ?? null) ?? '',
             endAt: self::toIso($row['end_at'] ?? null) ?? '',
             allDay: (bool) ($row['all_day'] ?? false),
-            status: (string) ($row['status'] ?? 'confirmed'),
+            // Sin estado no se da por confirmada.
+            status: (string) ($row['status'] ?? 'pending'),
         );
     }
 
