@@ -22,10 +22,10 @@ final class AttendanceWriteException extends RuntimeException
     /** El usuario no es un empleado activo en Odoo (o su `oauth_uid` no está). */
     public const EMPLOYEE_NOT_FOUND = 'employee_not_found';
 
-    /** Odoo no responde, no está configurado o rechaza la petición del dashboard. */
+    /** No se ha podido conectar con Odoo, no está configurado o rechaza la petición del dashboard. */
     public const UNAVAILABLE = 'unavailable';
 
-    /** Odoo dice que lo ha registrado (201), pero su respuesta no se entiende. */
+    /** La petición llegó a Odoo y no se sabe si lo registró: no contesta a tiempo, da un 5xx o no se entiende. */
     public const UNCONFIRMED = 'unconfirmed';
 
     private function __construct(

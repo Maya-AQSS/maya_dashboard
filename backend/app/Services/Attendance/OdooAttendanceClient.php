@@ -6,11 +6,13 @@ namespace App\Services\Attendance;
 
 use App\DTOs\AttendanceDto;
 use App\Services\Contracts\AttendanceWriterInterface;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Registra los fichajes en Odoo con `POST /api/v1/attendance/clock` de maya_attendance (D21).
@@ -88,27 +90,27 @@ final class OdooAttendanceClient implements AttendanceWriterInterface
                     'type' => $type,
                     'terminal_id' => $terminalId,
                 ]);
-        } catch (ConnectionException|RequestException $e) {
-            if ($e instanceof RequestException && $e->response->status() === 201) {
-                Log::error('Fichajes: Odoo lo registró, pero la respuesta llegó cortada', [...$context, 'error' => $e->getMessage()]);
+        } catch (ConnectionException $e) {
+            // Guzzle solo da ConnectException, también si se agota el tiempo, cuando no llegó a conectar.
+            if ($e->getPrevious() instanceof ConnectException) {
+                Log::warning('Fichajes: no se ha podido conectar con Odoo', [...$context, 'error' => $e->getMessage()]);
 
-                throw AttendanceWriteException::unconfirmed('respuesta 201 cortada', $e);
+                throw AttendanceWriteException::unavailable('sin conexión', $e);
             }
 
-            Log::warning('Fichajes: Odoo no responde', [...$context, 'error' => $e->getMessage()]);
-
-            throw AttendanceWriteException::unavailable('sin conexión', $e);
+            throw $this->unconfirmed('sin respuesta', $context, $e);
+        } catch (RequestException $e) {
+            throw $this->mayBeRecorded($e->response)
+                ? $this->unconfirmed("respuesta {$e->response->status()} cortada", $context, $e)
+                : $this->rejected($e->response, 'respuesta cortada', $context);
         }
 
-        if ($response->status() === 201) {
-            $body = $response->json();
-            if (is_array($body)) {
-                return $body;
-            }
+        if ($response->status() === 201 && is_array($response->json())) {
+            return $response->json();
+        }
 
-            Log::error('Fichajes: Odoo lo registró, pero la respuesta no es JSON', $context);
-
-            throw AttendanceWriteException::unconfirmed('respuesta 201 sin JSON');
+        if ($this->mayBeRecorded($response)) {
+            throw $this->unconfirmed("respuesta {$response->status()} que no se entiende", $context);
         }
 
         $code = $response->json('code');
@@ -119,6 +121,25 @@ final class OdooAttendanceClient implements AttendanceWriterInterface
             $response->status() === 404 && $code === 'EMPLOYEE_NOT_FOUND' => AttendanceWriteException::employeeNotFound(),
             default => $this->rejected($response, 'respuesta inesperada', $context),
         };
+    }
+
+    /**
+     * Solo un rechazo (4xx) dice que Odoo no lo ha registrado. Un 5xx puede venir del proxy, con el
+     * fichaje ya guardado.
+     */
+    private function mayBeRecorded(Response $response): bool
+    {
+        return $response->successful() || $response->serverError();
+    }
+
+    /**
+     * @param  array{user_id: string, type: string}  $context
+     */
+    private function unconfirmed(string $detail, array $context, ?Throwable $previous = null): AttendanceWriteException
+    {
+        Log::error('Fichajes: no se sabe si Odoo lo ha registrado', [...$context, 'detail' => $detail, 'error' => $previous?->getMessage()]);
+
+        return AttendanceWriteException::unconfirmed($detail, $previous);
     }
 
     /**
@@ -133,9 +154,7 @@ final class OdooAttendanceClient implements AttendanceWriterInterface
             || ! (is_int($section['id'] ?? null) || is_string($section['id'] ?? null))
             || ! is_string($section['check_time'] ?? null)
             || strtotime($section['check_time']) === false) {
-            Log::error('Fichajes: Odoo lo registró, pero su respuesta no trae «'.$key.'» válido', $context);
-
-            throw AttendanceWriteException::unconfirmed("respuesta sin «{$key}» válido");
+            throw $this->unconfirmed("respuesta 201 sin «{$key}» válido", $context);
         }
 
         return $section;

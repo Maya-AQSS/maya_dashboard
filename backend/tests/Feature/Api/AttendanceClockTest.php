@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Client\RequestException;
@@ -121,16 +125,7 @@ it('returns 503 when Odoo does not answer', function () {
         ->assertJson(['code' => 'unavailable']);
 });
 
-it('returns 503 when the Odoo response is cut off halfway', function () {
-    // Guzzle 8: un 5xx con el cuerpo a medias llega como RequestException, no como ConnectionException.
-    Http::fake(fn () => throw new RequestException(new Response(new Psr7Response(502))));
-
-    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", [])
-        ->assertStatus(503)
-        ->assertJson(['code' => 'unavailable']);
-});
-
-it('si Odoo responde 201 y no se entiende, dice que puede estar registrado', function (Closure $odoo) {
+it('si no se sabe si Odoo lo registró, dice que puede estarlo', function (Closure $odoo) {
     Log::spy();
     Http::fake(['*' => $odoo]);
 
@@ -146,6 +141,30 @@ it('si Odoo responde 201 y no se entiende, dice que puede estar registrado', fun
     'hora ilegible' => [fn () => Http::response(odooClockIn(checkTime: 'no-es-una-hora'), 201)],
     'cuerpo que no es JSON' => [fn () => Http::response('<html>', 201)],
     'cuerpo cortado' => [fn () => throw new RequestException(new Response(new Psr7Response(201)))],
+    'éxito que no es un 201' => [fn () => Http::response(odooClockIn(), 200)],
+    'error del proxy' => [fn () => Http::response('<html>', 504)],
+    'error del proxy cortado' => [fn () => throw new RequestException(new Response(new Psr7Response(502)))],
+    'tiempo agotado con la petición enviada' => [fn (HttpRequest $request) => Create::rejectionFor(
+        new NetworkTimeoutException('cURL error 28', $request->toPsrRequest()),
+    )],
+    'conexión cortada antes de contestar' => [fn (HttpRequest $request) => Create::rejectionFor(
+        new NetworkException('cURL error 52', $request->toPsrRequest()),
+    )],
+]);
+
+it('si no llega a conectar con Odoo o lo rechaza, dice que no se ha registrado', function (Closure $odoo) {
+    Http::fake(['*' => $odoo]);
+
+    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", [])
+        ->assertStatus(503)
+        ->assertJson(['code' => 'unavailable', 'message' => __('attendance.unavailable')]);
+})->with([
+    'conexión rechazada' => [fn () => Http::failedConnection('cURL error 7')],
+    'tiempo agotado sin conectar' => [fn (HttpRequest $request) => Create::rejectionFor(
+        new ConnectTimeoutException('cURL error 28', $request->toPsrRequest()),
+    )],
+    'petición rechazada' => [fn () => Http::response(odooError('BAD_REQUEST'), 400)],
+    'rechazo cortado' => [fn () => throw new RequestException(new Response(new Psr7Response(403)))],
 ]);
 
 it('un fallo antes de registrar dice quién fichaba y qué', function () {
