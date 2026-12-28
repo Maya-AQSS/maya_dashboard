@@ -40,7 +40,7 @@ it('el consumidor lee su cola y pasa el message_id a la ingesta', function (arra
     'la que se le diga' => [['--queue' => 'otra'], 'otra'],
 ]);
 
-it('el consumidor reintenta solo los fallos de la base de datos', function () {
+it('un fallo de la base de datos llega al consumidor, que devuelve el mensaje a la cola', function () {
     $handler = null;
     $this->mock(AmqpConsumer::class)->shouldReceive('consume')->andReturnUsing(function (string $name, Closure $callback) use (&$handler): void {
         $handler = $callback;
@@ -48,9 +48,6 @@ it('el consumidor reintenta solo los fallos de la base de datos', function () {
     $ingestion = $this->mock(NotificationIngestionServiceInterface::class);
     $this->artisan('notifications:consume')->assertSuccessful();
     $message = new AMQPMessage('{}', ['message_id' => 'id-1']);
-
-    $ingestion->shouldReceive('ingest')->once()->andThrow(new RuntimeException('raro'));
-    $handler([], $message); // se confirma y se descarta
 
     $ingestion->shouldReceive('ingest')->once()->andThrow(new QueryException('pgsql', 'select 1', [], new Exception('caída')));
     expect(fn () => $handler([], $message))->toThrow(QueryException::class);

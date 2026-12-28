@@ -90,6 +90,15 @@ it('no publica una alerta recurrente antes de su inicio y sí en la primera repe
         ->and($run('2026-07-02 09:00:05'))->toBe(1);
 });
 
+it('no se adelanta ni unos segundos si el inicio cae dentro del minuto del cron', function () {
+    $this->travelTo('2026-06-01 10:00:00');
+    recurringAlert(['schedule_cron' => '0 9 * * *', 'visible_from' => '2026-07-01 09:00:30', 'last_materialized_at' => null]);
+    $run = fn (string $at) => app(PanelAlertMaterializer::class)->run(Carbon::parse($at))['materialized'];
+
+    expect($run('2026-07-01 09:00:05'))->toBe(0)
+        ->and($run('2026-07-01 09:01:05'))->toBe(1);
+});
+
 it('sin duración, cada repetición dura lo que la ventana anterior', function () {
     $this->travelTo('2026-06-08 08:00:00');
     $alert = recurringAlert([
