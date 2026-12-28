@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use Maya\Http\Controllers\AbstractHealthCheckController;
 use Maya\Http\Health\DatabaseHealthCheck;
+use Maya\Http\Health\RedisHealthCheck;
 
 class HealthCheckController extends AbstractHealthCheckController
 {
@@ -13,6 +14,8 @@ class HealthCheckController extends AbstractHealthCheckController
     {
         return [
             new DatabaseHealthCheck,
+            // Sin Redis no se pueden comprobar los permisos: casi todas las rutas dan 500.
+            new RedisHealthCheck,
         ];
     }
 }
