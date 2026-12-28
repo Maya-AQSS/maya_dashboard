@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
 
 /*
 | Tareas programadas (routes/console.php): panel-alerts:materialize y queue:work.
@@ -43,4 +47,30 @@ it('si acaba bien, no registra nada', function () {
     scheduledTask('panel-alerts:materialize')->finish($this->app, 0);
 
     Log::shouldNotHaveReceived('error');
+});
+
+it('copia al registro del pod lo que imprime, también si acaba bien', function (string $command) {
+    $podLog = tempnam(sys_get_temp_dir(), 'pod');
+    config(['logging.channels.stderr.handler_with.stream' => $podLog]);
+    $task = scheduledTask($command);
+    file_put_contents($task->output, "amqp.retry_exhausted\n");
+
+    $task->finish($this->app, 0);
+
+    expect(file_get_contents($podLog))->toBe("amqp.retry_exhausted\n");
+    unlink($task->output);
+    unlink($podLog);
+})->with(['panel-alerts:materialize', 'queue:work --stop-when-empty']);
+
+it('avisa cada día de los trabajos fallidos que quedan por revisar', function () {
+    $report = collect(app(Schedule::class)->events())->sole(fn (Event $e): bool => $e->description === 'failed-jobs:report');
+    expect($report->expression)->toBe('0 7 * * *');
+
+    Log::spy();
+    $report->run($this->app);
+    Log::shouldNotHaveReceived('error');
+
+    app('queue.failer')->log('redis', 'default', json_encode(['uuid' => (string) Str::uuid()]), new RuntimeException('sin RabbitMQ'));
+    $report->run($this->app);
+    Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context): bool => $context === ['count' => 1]);
 });
