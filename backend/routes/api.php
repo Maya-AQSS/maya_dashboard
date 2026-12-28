@@ -70,8 +70,8 @@ Route::middleware('auth.keycloak')->prefix('v1/notifications')->group(function (
     Route::delete('/{id}',         [NotificationController::class, 'destroy'])->whereNumber('id')->middleware('permission:dashboard.notifications.update');
     // Login-triggered: emite recordatorio si no has fichado hoy (idempotente).
     Route::post('/attendance-reminder', [AttendanceReminderController::class, 'check'])->middleware('permission:dashboard.notifications.index');
-    // QA: dispara una notificación de muestra del tipo indicado al usuario actual.
-    Route::post('/fire-sample', [NotificationSampleController::class, 'fire'])->middleware('permission:dashboard.notifications.index');
+    // «Probar» del catálogo de alertas: la muestra llega solo a quien la pide.
+    Route::post('/fire-sample', [NotificationSampleController::class, 'fire'])->middleware(['permission:dashboard.panel_alerts.update', 'throttle:30,1']);
 });
 
 // Notification definitions — system notification catalog (Alerts panel toggle).

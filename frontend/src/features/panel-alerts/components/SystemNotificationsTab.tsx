@@ -160,34 +160,36 @@ export function SystemNotificationsTab({ canToggle }: Props) {
             <Badge variant={d.enabled ? 'success' : 'neutral'} size="sm">
               {d.enabled ? t('systemNotifications.enabled') : t('systemNotifications.disabled')}
             </Badge>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                fireNotificationSample(d.key)
-                  .then((delivered) => {
-                    if (delivered) {
-                      toast({ tone: 'success', title: t('notifications.testSent') })
-                    } else {
-                      toast({ tone: 'warning', title: t('notifications.testSkippedDisabled') })
-                    }
-                  })
-                  .catch(() => toast({ tone: 'danger', title: t('notifications.testError') }))
-              }}
-            >
-              {t('actions.test')}
-            </Button>
             {canToggle && (
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={toggling}
-                onClick={() => {
-                  handleToggle(d.id, d.enabled)
-                }}
-              >
-                {d.enabled ? t('systemNotifications.disable') : t('systemNotifications.enable')}
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => {
+                    fireNotificationSample(d.key)
+                      .then((delivered) => {
+                        if (delivered) {
+                          toast({ tone: 'success', title: t('notifications.testSent') })
+                        } else {
+                          toast({ tone: 'warning', title: t('notifications.testSkippedDisabled') })
+                        }
+                      })
+                      .catch(() => toast({ tone: 'danger', title: t('notifications.testError') }))
+                  }}
+                >
+                  {t('actions.test')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={toggling}
+                  onClick={() => {
+                    handleToggle(d.id, d.enabled)
+                  }}
+                >
+                  {d.enabled ? t('systemNotifications.disable') : t('systemNotifications.enable')}
+                </Button>
+              </>
             )}
           </div>
         ),
