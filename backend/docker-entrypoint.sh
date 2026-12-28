@@ -9,10 +9,16 @@ rm -f /var/www/html/bootstrap/cache/services.php
 # contra la BD pgsql cacheada.
 rm -f /var/www/html/bootstrap/cache/config.php
 
-# Sync only ceedcv-maya/* path packages in lock (handles stale lock when a new shared package is added)
-composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts \
-    || echo "[entrypoint] AVISO: no se han podido poner al día los paquetes ceedcv-maya; sigue con los del composer.lock"
-echo "[entrypoint] Running composer install..." --no-scripts
+# Pasos que no impiden arrancar: si fallan, se ve por qué.
+aviso() { echo "[entrypoint] AVISO: $*" >&2; }
+
+# Con los paquetes compartidos en disco (composer.local.json, MAYA_PKG_MODE=local) hay que ponerlos al
+# día en el lock. Si no, manda el composer.lock versionado y no se toca.
+if [ -f composer.local.json ]; then
+    composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts \
+        || aviso "no se han podido poner al día los paquetes ceedcv-maya; se instala con el composer.lock que hay"
+fi
+# Siempre, para que llegue también un composer.lock nuevo: sin cambios tarda un par de segundos.
 composer install --optimize-autoloader --no-interaction --ignore-platform-reqs --no-scripts
 
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
@@ -23,7 +29,7 @@ chown -R www-data:www-data storage 2>/dev/null || true
 
 echo "[entrypoint] Running package:discover..."
 
-php artisan package:discover --ansi || echo "[entrypoint] AVISO: package:discover ha fallado"
+php artisan package:discover --ansi || aviso "package:discover ha fallado; pueden faltar proveedores de servicios"
 
 # Devolver al UID/GID del host los archivos generados por composer (que corre
 # como root en este entrypoint). Detectamos el UID del host mirando el owner
