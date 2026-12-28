@@ -170,3 +170,20 @@ it('limita el tamaño del texto y el número de idiomas, al crear y al editar', 
         'demasiados idiomas en el botón' => [['text' => 'Aviso', 'translations' => ['text' => ['es' => 'Aviso'], 'action_label' => $locales(11, 'Ver')]], 'translations.action_label'],
     ];
 });
+
+// ─── Enlace ───────────────────────────────────────────────────────────────────
+
+it('el enlace de una alerta solo puede ser http o https, al crear y al editar', function (string $url, bool $valid) {
+    $data = ['text' => 'Aviso', 'action_url' => $url];
+    $responses = [
+        $this->postJson('/api/v1/panel-alerts', ['severity' => 'low', 'visible_from' => now()->toIso8601String(), ...$data]),
+        ($this->edit)($this->createAlert(), $data),
+    ];
+
+    foreach ($responses as $response) {
+        $valid ? $response->assertSuccessful() : $response->assertUnprocessable()->assertJsonValidationErrorFor('action_url');
+    }
+})->with([
+    ['https://dms.maya.test/documents/7', true], ['http://dms.maya.test', true],
+    ['data://text/html,x', false], ['blob://dms.maya.test/x', false], ['file:///etc/hosts', false], ['ftp://sitio.test/x', false], ['javascript:alert(1)', false],
+]);

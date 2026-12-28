@@ -51,7 +51,7 @@ class UpdatePanelAlertRequest extends FormRequest
             'text' => ['sometimes', 'string', 'max:'.self::MAX_TEXT],
             'severity' => ['sometimes', 'string', 'in:critical,high,medium,low,info'],
             'action_label' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'action_url' => ['sometimes', 'nullable', 'url', 'max:2048'],
+            'action_url' => ['sometimes', 'nullable', 'url:http,https', 'max:2048'],
             'visible_from' => $start,
             'visible_until' => ['sometimes', 'nullable', 'date', "after:{$from}"],
             'schedule_cron' => ['sometimes', 'nullable', 'string', 'max:64', new RunnableCron],

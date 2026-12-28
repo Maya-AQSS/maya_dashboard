@@ -38,7 +38,7 @@ class StorePanelAlertRequest extends FormRequest
             'text' => ['required_without:translations.text', 'string', 'max:'.self::MAX_TEXT],
             'severity' => ['required', 'string', 'in:critical,high,medium,low,info'],
             'action_label' => ['nullable', 'string', 'max:255'],
-            'action_url' => ['nullable', 'url', 'max:2048'],
+            'action_url' => ['nullable', 'url:http,https', 'max:2048'],
             // El margen deja publicar «ahora» aunque el reloj avance mientras llega la petición.
             'visible_from' => ['required', 'date', 'after_or_equal:-1 minute'],
             'visible_until' => ['nullable', 'date', 'after:visible_from'],

@@ -45,3 +45,12 @@ it('filtra la bandeja por fecha, con hora o sin ella', function (string $query, 
     'desde un día' => ['date_from=2026-12-28', ['2026-12-28 09:00:00', '2026-12-28 23:30:00']],
     'desde una hora' => ['date_from=2026-12-28T10:00:00Z', ['2026-12-28 23:30:00']],
 ]);
+
+it('una fecha que la base no admite se rechaza', function (string $url, string $field) {
+    $this->grant('dashboard.bookings');
+
+    $this->getJson("/api/v1/dashboard/user/{$this->userId}/{$url}")->assertUnprocessable()->assertJsonValidationErrorFor($field);
+})->with([
+    'fichajes' => ['attendances?date=0000-01-01', 'date'],
+    'reservas' => ['bookings?from=0000-01-01&to=2026-12-28', 'from'],
+]);

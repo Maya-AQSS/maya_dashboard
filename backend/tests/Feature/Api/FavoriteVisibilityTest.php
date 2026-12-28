@@ -71,3 +71,16 @@ it('dos peticiones a la vez para la misma favorita acaban bien', function () {
 
     expect($raced)->toBeTrue()->and(UserFavoriteApplication::count())->toBe(1);
 });
+
+it('responde lo mismo a una aplicación oculta que a una que no existe', function () {
+    $hidden = ($this->app_)(['view_permission_slug' => 'otra.app']);
+    $missing = $hidden->id + 1000;
+
+    $answers = array_map(function (int $id): string {
+        $response = $this->postJson($this->url, ['application_id' => $id])->assertNotFound();
+
+        return str_replace((string) $id, 'ID', $response->content());
+    }, [$hidden->id, $missing]);
+
+    expect($answers[0])->toBe($answers[1]);
+});
