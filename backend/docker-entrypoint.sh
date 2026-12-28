@@ -10,7 +10,8 @@ rm -f /var/www/html/bootstrap/cache/services.php
 rm -f /var/www/html/bootstrap/cache/config.php
 
 # Sync only ceedcv-maya/* path packages in lock (handles stale lock when a new shared package is added)
-composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts 2>/dev/null || true
+composer update "ceedcv-maya/*" --no-install --no-interaction --ignore-platform-reqs --no-scripts \
+    || echo "[entrypoint] AVISO: no se han podido poner al día los paquetes ceedcv-maya; sigue con los del composer.lock"
 echo "[entrypoint] Running composer install..." --no-scripts
 composer install --optimize-autoloader --no-interaction --ignore-platform-reqs --no-scripts
 
@@ -22,7 +23,7 @@ chown -R www-data:www-data storage 2>/dev/null || true
 
 echo "[entrypoint] Running package:discover..."
 
-php artisan package:discover --ansi 2>/dev/null || true
+php artisan package:discover --ansi || echo "[entrypoint] AVISO: package:discover ha fallado"
 
 # Devolver al UID/GID del host los archivos generados por composer (que corre
 # como root en este entrypoint). Detectamos el UID del host mirando el owner
