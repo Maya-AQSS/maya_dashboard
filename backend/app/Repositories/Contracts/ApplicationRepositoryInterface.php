@@ -10,13 +10,6 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 interface ApplicationRepositoryInterface
 {
     /**
-     * Listado paginado de aplicaciones activas anotadas con `is_favorite` para el usuario indicado.
-     *
-     * @return LengthAwarePaginator<Application>
-     */
-    public function paginateActiveWithFavoriteFlag(string $userId, int $perPage = 100): LengthAwarePaginator;
-
-    /**
      * Listado paginado con filtros server-side.
      *
      * @param  int  $page  Current page (1-based)

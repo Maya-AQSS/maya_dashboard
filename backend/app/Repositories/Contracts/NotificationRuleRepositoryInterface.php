@@ -12,11 +12,6 @@ interface NotificationRuleRepositoryInterface
     /**
      * @return LengthAwarePaginator<NotificationRule>
      */
-    public function paginate(int $perPage, ?string $sourceApp, ?string $evaluatorKey): LengthAwarePaginator;
-
-    /**
-     * @return LengthAwarePaginator<NotificationRule>
-     */
     public function paginateWithFilters(int $page, int $perPage, ?string $sourceApp = null, ?string $severity = null, ?string $evaluatorKey = null, ?string $search = null, string $sortBy = 'name', string $sortDir = 'asc'): LengthAwarePaginator;
 
     public function findOrFail(int $id): NotificationRule;

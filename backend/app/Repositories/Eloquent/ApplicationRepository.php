@@ -13,11 +13,6 @@ use Maya\Profile\Database\ViewPermissionGateQuery;
 
 final class ApplicationRepository implements ApplicationRepositoryInterface
 {
-    public function paginateActiveWithFavoriteFlag(string $userId, int $perPage = 100): LengthAwarePaginator
-    {
-        return $this->activeWithFavoriteFlagQuery($userId)->paginate($perPage);
-    }
-
     public function paginateActiveWithFilters(
         string $userId,
         int $page,
@@ -53,15 +48,6 @@ final class ApplicationRepository implements ApplicationRepositoryInterface
         $query = $query->orderBy($orderColumn, $sortDir)->orderBy('applications.id');
 
         return $query->paginate($perPage, page: $page);
-    }
-
-    private function activeWithFavoriteFlagQuery(string $userId)
-    {
-        $query = Application::query()->where('applications.is_active', true);
-        ViewPermissionGateQuery::apply($query, $userId);
-
-        return $this->withFavoriteFlag($query, $userId)
-            ->orderBy('applications.name');
     }
 
     /**

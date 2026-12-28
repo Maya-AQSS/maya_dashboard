@@ -19,17 +19,6 @@ final class ApplicationService implements ApplicationServiceInterface
     /**
      * @return PaginatedDto<ApplicationDto>
      */
-    public function listForUser(string $userId, int $perPage = 100): PaginatedDto
-    {
-        return PaginatedDto::fromPaginator(
-            $this->applications->paginateActiveWithFavoriteFlag($userId, $perPage),
-            fn (Application $app): ApplicationDto => ApplicationDto::fromModel($app),
-        );
-    }
-
-    /**
-     * @return PaginatedDto<ApplicationDto>
-     */
     public function listForUserWithFilters(
         string $userId,
         int $page,

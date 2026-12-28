@@ -52,11 +52,6 @@ class NotificationRule extends Model
         ];
     }
 
-    public function scopeForApp(Builder $query, string $app): Builder
-    {
-        return $query->where('source_app', $app);
-    }
-
     // Con prefijo `scope`, no #[Scope]: un método `enabled()` choca con la columna `enabled` y
     // leerla en un modelo recién creado sin ese atributo lanza ArgumentCountError.
     public function scopeEnabled(Builder $query): Builder

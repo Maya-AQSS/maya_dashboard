@@ -10,11 +10,6 @@ use Maya\Http\Pagination\PaginatedDto;
 interface ApplicationServiceInterface
 {
     /**
-     * @return PaginatedDto<ApplicationDto>
-     */
-    public function listForUser(string $userId, int $perPage = 100): PaginatedDto;
-
-    /**
      * List applications for a user with server-side filtering, sorting, and pagination.
      *
      * @param  int  $page  Current page (1-based)
