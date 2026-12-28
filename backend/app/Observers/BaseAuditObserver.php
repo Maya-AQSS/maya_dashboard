@@ -34,7 +34,7 @@ abstract class BaseAuditObserver
 
     public function updated(Model $model): void
     {
-        $previous = array_intersect_key($model->getOriginal(), $model->getChanges());
+        $previous = array_intersect_key($model->getRawOriginal(), $model->getChanges());
         $new = $this->enrichNew('updated', $model, $model->getChanges());
         $previous = $this->enrichPrevious('updated', $model, $previous);
         DB::afterCommit(fn () => $this->publish('updated', $model, $previous, $new));

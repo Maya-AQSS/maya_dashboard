@@ -63,7 +63,7 @@ final class PanelAlertObserver
 
     public function updated(PanelAlert $alert): void
     {
-        $previous = array_intersect_key($alert->getOriginal(), $alert->getChanges());
+        $previous = array_intersect_key($alert->getRawOriginal(), $alert->getChanges());
         $new = $alert->getChanges();
 
         if ($new === []) {
