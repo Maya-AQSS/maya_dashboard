@@ -116,6 +116,10 @@ return [
         'module_context_unavailable' => 'The modules context is not available.',
     ],
 
+    'panel_alert' => [
+        'visible_from_past' => 'The start date cannot be in the past.',
+    ],
+
     'notification_rule' => [
         'evaluator_key_invalid' => 'evaluator_key must reference an existing scheduled notification definition.',
         'condition_days_value' => 'The value for older_than_days/within_days must be a non-negative integer.',

@@ -116,6 +116,10 @@ return [
         'module_context_unavailable' => 'El contexto de módulos no está disponible.',
     ],
 
+    'panel_alert' => [
+        'visible_from_past' => 'La fecha de inicio no puede ser anterior a la actual.',
+    ],
+
     'notification_rule' => [
         'evaluator_key_invalid' => 'evaluator_key debe referenciar una definición de notificación programada existente.',
         'condition_days_value' => 'El valor para older_than_days/within_days debe ser un entero no negativo.',

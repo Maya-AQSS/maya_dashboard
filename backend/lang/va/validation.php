@@ -116,6 +116,10 @@ return [
         'module_context_unavailable' => 'El context de mòduls no està disponible.',
     ],
 
+    'panel_alert' => [
+        'visible_from_past' => 'La data d\'inici no pot ser anterior a l\'actual.',
+    ],
+
     'notification_rule' => [
         'evaluator_key_invalid' => 'evaluator_key ha de referenciar una definició de notificació programada existent.',
         'condition_days_value' => 'El valor per a older_than_days/within_days ha de ser un enter no negatiu.',

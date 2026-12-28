@@ -12,6 +12,7 @@ use Maya\Messaging\Publishers\NotificationPublisher;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $this->freezeTime();
     config(['cache.default' => 'array']);
     $this->withoutMiddleware([
         \Maya\Auth\Middleware\JwtMiddleware::class,
@@ -171,6 +172,15 @@ it('rejects store when required fields are missing', function () {
     $response->assertUnprocessable();
     expect($response->json('errors.text'))->not->toBeNull();
     expect($response->json('errors.visible_from'))->not->toBeNull();
+});
+
+it('admite publicar «ahora» aunque el reloj avance mientras llega la petición', function () {
+    $alert = fn (Carbon\CarbonInterface $from): array => ['text' => 'Ahora', 'severity' => 'low', 'visible_from' => $from->toIso8601String()];
+
+    $this->postJson('/api/v1/panel-alerts', $alert(now()->subSeconds(30)))->assertCreated();
+    $this->postJson('/api/v1/panel-alerts', $alert(now()->subMinutes(2)))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor('visible_from');
 });
 
 it('rejects store with invalid severity', function () {

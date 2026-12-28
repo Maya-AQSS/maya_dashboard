@@ -37,12 +37,21 @@ class StorePanelAlertRequest extends FormRequest
             'severity' => ['required', 'string', 'in:critical,high,medium,low,info'],
             'action_label' => ['nullable', 'string', 'max:255'],
             'action_url' => ['nullable', 'url', 'max:2048'],
-            'visible_from' => ['required', 'date', 'after_or_equal:now'],
+            // El margen deja publicar «ahora» aunque el reloj avance mientras llega la petición.
+            'visible_from' => ['required', 'date', 'after_or_equal:-1 minute'],
             'visible_until' => ['nullable', 'date', 'after:visible_from'],
             // Recurrencia opcional (decisión 1: alertas manuales con cron).
             'schedule_cron' => ['nullable', 'string', 'max:64'],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:525600'],
         ], $this->translationRules(creating: true), $this->alertAudienceRules());
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['visible_from.after_or_equal' => __('validation.panel_alert.visible_from_past')];
     }
 
     public function withValidator(Validator $validator): void
