@@ -7,6 +7,7 @@ namespace App\Services\Notifications;
 use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Services\Contracts\AttendanceReminderServiceInterface;
 use App\Services\Contracts\AttendanceServiceInterface;
+use App\Services\Contracts\NotificationDefinitionServiceInterface;
 use App\Services\Contracts\NotificationIngestionServiceInterface;
 
 /**
@@ -25,10 +26,17 @@ final class AttendanceReminderService implements AttendanceReminderServiceInterf
         private readonly AttendanceServiceInterface $attendances,
         private readonly NotificationIngestionServiceInterface $ingestion,
         private readonly NotificationRepositoryInterface $notifications,
+        private readonly NotificationDefinitionServiceInterface $definitions,
     ) {}
 
     public function remindIfNotClockedIn(string $userId): bool
     {
+        // La ingesta da por bueno un tipo desactivado (confirma el mensaje): aquí sería decir que se
+        // ha recordado algo que nadie ha recibido.
+        if (! $this->definitions->isKeyEnabled(self::TYPE)) {
+            return false;
+        }
+
         $today = now()->format('Y-m-d');
 
         // Already clocked in today → nothing to remind.
