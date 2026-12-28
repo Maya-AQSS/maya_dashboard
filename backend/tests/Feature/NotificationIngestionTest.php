@@ -225,12 +225,13 @@ it('un fallo de Reverb no pierde el aviso y queda registrado con su id', functio
         ->and($this->publishedLogs[0]['metadata'])->toMatchArray(['message_id' => 'm-1', 'notification_id' => $saved->id]);
 });
 
-it('emite cada ámbito solo en sus canales', function (string $user, string $scope, array $channels) {
+it('un aviso con destinatario solo sale por su canal', function (string $user, string $scope, array $channels) {
     expect(array_map(fn ($c) => $c->name, (new NotificationCreated([], $user, $scope))->broadcastOn()))->toBe($channels);
 })->with([
     'personal' => ['u1', 'user', ['private-notifications.u1']],
     'común' => ['', 'dashboard', ['private-notifications.dashboard']],
-    'los dos' => ['u1', 'both', ['private-notifications.u1', 'private-notifications.dashboard']],
+    'personal, con ámbito both' => ['u1', 'both', ['private-notifications.u1']],
+    'personal, con ámbito dashboard' => ['u1', 'dashboard', ['private-notifications.u1']],
 ]);
 
 it('un aviso largo en varios idiomas cabe en lo que admite Reverb', function () {

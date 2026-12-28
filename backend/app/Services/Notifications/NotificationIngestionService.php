@@ -141,9 +141,8 @@ class NotificationIngestionService implements NotificationIngestionServiceInterf
     }
 
     /**
-     * Canal personal cuando hay destinatario, y/o canal compartido del dashboard para
-     * scope=dashboard|both. Es best-effort: la fila guardada ya es la verdad, y un fallo de Reverb
-     * (caído/credenciales) no debe abortar la ingestión.
+     * Es best-effort: la fila guardada ya es la verdad, y un fallo de Reverb (caído/credenciales) no
+     * debe abortar la ingestión.
      */
     private function broadcast(NotificationDto $notification, string $messageId, IncomingNotificationPayload $dto): void
     {

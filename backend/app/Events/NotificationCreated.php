@@ -17,7 +17,8 @@ use Illuminate\Support\Str;
  * notificación en BD, para que el frontend la reciba por WebSocket sin
  * pasar por la cola de broadcasting.
  *
- * Canal: private-notifications.{userId}   (Keycloak UUID del destinatario)
+ * Canal: private-notifications.{userId}   (Keycloak UUID del destinatario) o, sin destinatario,
+ *        private-notifications.dashboard (los avisos comunes)
  * Evento JS: notification.created
  */
 final class NotificationCreated implements ShouldBroadcastNow
@@ -31,8 +32,8 @@ final class NotificationCreated implements ShouldBroadcastNow
 
     /**
      * @param  array<string, mixed>  $notification  Payload serializado de la notificación persistida.
-     * @param  string  $userId  Keycloak UUID del destinatario ('' si solo scope=dashboard).
-     * @param  string  $scope  user | dashboard | both — decide los canales de emisión.
+     * @param  string  $userId  Keycloak UUID del destinatario ('' en los avisos comunes).
+     * @param  string  $scope  user | dashboard | both.
      */
     public function __construct(
         private readonly array $notification,
@@ -41,25 +42,18 @@ final class NotificationCreated implements ShouldBroadcastNow
     ) {}
 
     /**
-     * Personal channel for the recipient (when present) and/or the shared
-     * dashboard channel for scope=dashboard|both (fixes the previous
-     * polling-only delivery of global alerts).
+     * Con destinatario, solo su canal, diga lo que diga el ámbito: el común lo escucha cualquiera con
+     * sesión, y la API tampoco enseña ese aviso a los demás.
      *
      * @return list<Channel>
      */
     public function broadcastOn(): array
     {
-        $channels = [];
-
         if ($this->userId !== '') {
-            $channels[] = new PrivateChannel('notifications.'.$this->userId);
+            return [new PrivateChannel('notifications.'.$this->userId)];
         }
 
-        if ($this->scope === 'dashboard' || $this->scope === 'both') {
-            $channels[] = new PrivateChannel('notifications.dashboard');
-        }
-
-        return $channels;
+        return $this->scope === 'user' ? [] : [new PrivateChannel('notifications.dashboard')];
     }
 
     public function broadcastAs(): string
