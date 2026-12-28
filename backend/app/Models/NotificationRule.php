@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\AsAudience;
+use App\Observers\NotificationRuleObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * owning service reads its active rules via the v_notification_rules FDW view
  * and runs the evaluator identified by `evaluator_key`.
  */
+#[ObservedBy([NotificationRuleObserver::class])]
 #[Fillable([
     'evaluator_key',
     'source_app',

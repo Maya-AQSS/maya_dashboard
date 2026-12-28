@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\AsAudience;
+use App\Observers\NotificationDefinitionObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Cache;
  * The single source of truth for whether a type is enabled (the on/off toggle,
  * enforced at ingestion) and how it is presented (severity, i18n keys, url).
  */
+#[ObservedBy([NotificationDefinitionObserver::class])]
 #[Fillable([
     'key',
     'source_app',
