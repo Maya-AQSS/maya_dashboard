@@ -116,6 +116,11 @@ return [
         'module_context_unavailable' => 'El contexto de módulos no está disponible.',
     ],
 
+    'cron' => [
+        'invalid' => 'La expresión cron no es válida.',
+        'never_runs' => 'La expresión cron no coincide con ninguna fecha posible.',
+    ],
+
     'panel_alert' => [
         'visible_from_past' => 'La fecha de inicio no puede ser anterior a la actual.',
     ],

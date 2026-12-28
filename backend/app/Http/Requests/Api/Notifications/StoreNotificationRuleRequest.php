@@ -7,6 +7,7 @@ namespace App\Http\Requests\Api\Notifications;
 use App\Http\Requests\Concerns\AuthorizesByPermission;
 use App\Http\Requests\Concerns\ValidatesAlertAudience;
 use App\Http\Requests\Concerns\ValidatesNotificationConditions;
+use App\Rules\RunnableCron;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreNotificationRuleRequest extends FormRequest
@@ -35,7 +36,7 @@ class StoreNotificationRuleRequest extends FormRequest
             'name' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
             'params' => ['sometimes', 'array'],
-            'schedule_cron' => ['required', 'string', 'max:64'],
+            'schedule_cron' => ['required', 'string', 'max:64', new RunnableCron],
             'severity' => ['nullable', 'string', 'in:critical,high,medium,low,info'],
             'enabled' => ['sometimes', 'boolean'],
         ], $this->alertAudienceRules(), $this->conditionsRules());

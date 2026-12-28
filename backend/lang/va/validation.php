@@ -116,6 +116,11 @@ return [
         'module_context_unavailable' => 'El context de mòduls no està disponible.',
     ],
 
+    'cron' => [
+        'invalid' => 'L\'expressió cron no és vàlida.',
+        'never_runs' => 'L\'expressió cron no coincideix amb cap data possible.',
+    ],
+
     'panel_alert' => [
         'visible_from_past' => 'La data d\'inici no pot ser anterior a l\'actual.',
     ],

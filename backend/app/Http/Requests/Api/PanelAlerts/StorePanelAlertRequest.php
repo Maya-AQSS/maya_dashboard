@@ -7,6 +7,7 @@ namespace App\Http\Requests\Api\PanelAlerts;
 use App\Http\Requests\Concerns\AuthorizesByPermission;
 use App\Http\Requests\Concerns\ValidatesAlertAudience;
 use App\Http\Requests\Concerns\ValidatesPanelAlertTranslations;
+use App\Rules\RunnableCron;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -41,7 +42,7 @@ class StorePanelAlertRequest extends FormRequest
             'visible_from' => ['required', 'date', 'after_or_equal:-1 minute'],
             'visible_until' => ['nullable', 'date', 'after:visible_from'],
             // Recurrencia opcional (decisión 1: alertas manuales con cron).
-            'schedule_cron' => ['nullable', 'string', 'max:64'],
+            'schedule_cron' => ['nullable', 'string', 'max:64', new RunnableCron],
             'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:525600'],
         ], $this->translationRules(creating: true), $this->alertAudienceRules());
     }

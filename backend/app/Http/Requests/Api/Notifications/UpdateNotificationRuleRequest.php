@@ -7,6 +7,7 @@ namespace App\Http\Requests\Api\Notifications;
 use App\Http\Requests\Concerns\AuthorizesByPermission;
 use App\Http\Requests\Concerns\ValidatesAlertAudience;
 use App\Http\Requests\Concerns\ValidatesNotificationConditions;
+use App\Rules\RunnableCron;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateNotificationRuleRequest extends FormRequest
@@ -30,7 +31,7 @@ class UpdateNotificationRuleRequest extends FormRequest
             'name' => ['sometimes', 'string', 'max:200'],
             'description' => ['sometimes', 'nullable', 'string'],
             'params' => ['sometimes', 'array'],
-            'schedule_cron' => ['sometimes', 'string', 'max:64'],
+            'schedule_cron' => ['sometimes', 'string', 'max:64', new RunnableCron],
             'severity' => ['sometimes', 'nullable', 'string', 'in:critical,high,medium,low,info'],
             'enabled' => ['sometimes', 'boolean'],
         ], $this->alertAudienceRules(), $this->conditionsRules());

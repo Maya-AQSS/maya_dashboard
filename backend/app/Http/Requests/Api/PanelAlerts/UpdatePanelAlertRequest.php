@@ -7,6 +7,7 @@ namespace App\Http\Requests\Api\PanelAlerts;
 use App\Http\Requests\Concerns\AuthorizesByPermission;
 use App\Http\Requests\Concerns\ValidatesAlertAudience;
 use App\Http\Requests\Concerns\ValidatesPanelAlertTranslations;
+use App\Rules\RunnableCron;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -33,7 +34,7 @@ class UpdatePanelAlertRequest extends FormRequest
             'action_url' => ['sometimes', 'nullable', 'url', 'max:2048'],
             'visible_from' => ['sometimes', 'date', 'after_or_equal:now'],
             'visible_until' => ['sometimes', 'nullable', 'date', 'after:visible_from'],
-            'schedule_cron' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'schedule_cron' => ['sometimes', 'nullable', 'string', 'max:64', new RunnableCron],
             'duration_minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:525600'],
         ], $this->translationRules(creating: false), $this->alertAudienceRules());
     }
