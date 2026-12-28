@@ -202,6 +202,25 @@ it('quita el carácter nulo, que PostgreSQL no admite', function () {
     expect(Notification::sole())->title->toBe('Título')->metadata->toBe(['a' => ['b' => 'cd']]);
 });
 
+it('quita el carácter nulo también de las claves', function (array $payload) {
+    expect(($this->ingest)($payload))->toBeTrue();
+
+    expect(Notification::sole())->metadata->toBe(['a' => ['bc' => 1]])->params->toEqual(['total' => 3]);
+})->with([[['metadata' => ['a' => ["b\0c" => 1]], 'params' => ["to\0tal" => 3]]]]);
+
+it('descarta un message_id que la base no admite, y el registro se puede publicar', function (string $messageId, string $logged) {
+    expect(($this->ingest)(["cla\0ve" => 1], $messageId))->toBeFalse();
+
+    $this->assertDatabaseCount('notifications', 0);
+    expect($this->publishedLogs[0]['errorCode'])->toBe('LAR-DASH-003')
+        ->and($this->publishedLogs[0]['metadata']['message_id'])->toBe($logged)
+        ->and($this->publishedLogs[0]['metadata']['payload_keys'])->toContain('clave')
+        ->and(json_encode($this->publishedLogs[0]))->toBeString()->not->toContain('\\u0000');
+})->with([
+    'no es UTF-8' => ["m-\xFF", 'm-?'],
+    'lleva un nulo' => ["m-\0-1", 'm--1'],
+]);
+
 it('registra qué mensaje era cuando el destinatario no existe', function () {
     expect(($this->ingest)(['recipient_keycloak_id' => 'nadie']))->toBeFalse();
 

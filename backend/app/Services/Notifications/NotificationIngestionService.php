@@ -42,8 +42,8 @@ class NotificationIngestionService implements NotificationIngestionServiceInterf
     public function ingest(array $payload, string $messageId): bool
     {
         try {
-            if ($messageId === '' || mb_strlen($messageId) > 255) {
-                throw new InvalidArgumentException('message_id es obligatorio, de 255 caracteres como mucho');
+            if ($messageId === '' || ! mb_check_encoding($messageId, 'UTF-8') || str_contains($messageId, "\0") || mb_strlen($messageId) > 255) {
+                throw new InvalidArgumentException('message_id es obligatorio, en UTF-8 y de 255 caracteres como mucho');
             }
 
             $dto = IncomingNotificationPayload::fromArray($payload);
@@ -74,12 +74,13 @@ class NotificationIngestionService implements NotificationIngestionServiceInterf
                 'medium',
                 $e->getMessage(),
                 self::CODE_MALFORMED_PAYLOAD,
-                [
-                    'message_id' => $messageId,
+                // Limpio: con un byte que no es UTF-8 no se podría ni publicar el registro.
+                IncomingNotificationPayload::withoutNulls([
+                    'message_id' => mb_scrub($messageId, 'UTF-8'),
                     'app' => $payload['app'] ?? null,
                     'type' => $payload['type'] ?? null,
                     'payload_keys' => array_keys($payload),
-                ],
+                ]),
                 MessagingConfig::appSlug(),
             );
 

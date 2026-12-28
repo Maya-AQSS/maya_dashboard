@@ -68,10 +68,7 @@ readonly class IncomingNotificationPayload
     /** @throws InvalidArgumentException */
     private function __construct(array $data)
     {
-        // PostgreSQL no admite el carácter nulo en texto ni en jsonb.
-        array_walk_recursive($data, static function (mixed &$value): void {
-            $value = is_string($value) ? str_replace("\0", '', $value) : $value;
-        });
+        $data = self::withoutNulls($data);
 
         $this->app = $this->text($data, 'app', 64) ?? throw new InvalidArgumentException('app es obligatorio');
         $this->type = $this->text($data, 'type', 128) ?? throw new InvalidArgumentException('type es obligatorio');
@@ -107,6 +104,24 @@ readonly class IncomingNotificationPayload
     public static function fromArray(array $data): self
     {
         return new self($data);
+    }
+
+    /**
+     * PostgreSQL no admite el carácter nulo en texto ni en jsonb, tampoco en el nombre de una clave.
+     */
+    public static function withoutNulls(array $data): array
+    {
+        $clean = [];
+
+        foreach ($data as $key => $value) {
+            $clean[is_string($key) ? str_replace("\0", '', $key) : $key] = match (true) {
+                is_string($value) => str_replace("\0", '', $value),
+                is_array($value) => self::withoutNulls($value),
+                default => $value,
+            };
+        }
+
+        return $clean;
     }
 
     /**
