@@ -100,3 +100,27 @@ it('response contains updated_at timestamp', function () {
 
     expect($response->json('updated_at'))->not->toBeNull();
 });
+
+it('guarda un panel vacío', function () {
+    $url = "/api/v1/dashboard/user/{$this->user->id}/dashboard-layout";
+    $this->putJson($url, ['layout' => [['i' => 'widget-1', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 2]]])->assertOk();
+
+    $this->putJson($url, ['layout' => []])->assertOk()->assertJsonPath('layout', []);
+
+    expect(UserDashboardLayout::sole()->layout)->toBe([]);
+    $this->putJson($url, [])->assertUnprocessable();
+});
+
+it('pone tope a lo que se guarda en el panel', function (array $layout) {
+    $this->putJson("/api/v1/dashboard/user/{$this->user->id}/dashboard-layout", ['layout' => $layout])->assertUnprocessable();
+})->with(function () {
+    $widget = fn (string $id, int $x = 0): array => ['i' => $id, 'x' => $x, 'y' => 0, 'w' => 1, 'h' => 1];
+
+    return [
+        'demasiados widgets' => [array_map(fn (int $n) => $widget("w-{$n}"), range(1, 51))],
+        'identificador larguísimo' => [[$widget(str_repeat('a', 65))]],
+        'widget repetido' => [[$widget('w'), $widget('w')]],
+        'coordenada absurda' => [[$widget('w', 100_000)]],
+        'no es una lista' => [['a' => $widget('w')]],
+    ];
+});
