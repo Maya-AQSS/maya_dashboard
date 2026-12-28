@@ -22,10 +22,12 @@ interface Props {
 }
 
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
-const EVALUATOR_KEY = 'dms.generic_condition'
+const GENERIC_EVALUATOR = 'dms.generic_condition'
 
 export function NotificationRuleForm({ initial, onSubmit, onCancel, loading }: Props) {
   const { t } = useLocale()
+  // Las reglas iniciales tienen evaluador y parámetros propios: editarlas no los cambia.
+  const evaluatorKey = initial?.evaluator_key ?? GENERIC_EVALUATOR
 
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
@@ -65,10 +67,10 @@ export function NotificationRuleForm({ initial, onSubmit, onCancel, loading }: P
 
     try {
       await onSubmit({
-        evaluator_key: EVALUATOR_KEY,
+        evaluator_key: evaluatorKey,
         name: name.trim(),
         description: description.trim() || null,
-        params: {},
+        params: initial?.params ?? {},
         conditions: conditions ?? null,
         schedule_cron: scheduleCron.trim(),
         severity: severity || null,
@@ -106,10 +108,12 @@ export function NotificationRuleForm({ initial, onSubmit, onCancel, loading }: P
         <CronSchedulePicker value={scheduleCron} onChange={setScheduleCron} disabled={loading} />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium mb-1">{t('scheduledRules.fields.conditions')}</label>
-        <ConditionBuilder value={conditions} onChange={setConditions} disabled={loading} />
-      </div>
+      {evaluatorKey === GENERIC_EVALUATOR && (
+        <div>
+          <label className="block text-sm font-medium mb-1">{t('scheduledRules.fields.conditions')}</label>
+          <ConditionBuilder value={conditions} onChange={setConditions} disabled={loading} />
+        </div>
+      )}
 
       <AlertAudienceFields value={audience} onChange={setAudience} disabled={loading} />
 
