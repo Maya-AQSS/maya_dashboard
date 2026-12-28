@@ -7,7 +7,9 @@ namespace App\Http\Requests\Api\Notifications;
 use App\Http\Requests\Concerns\AuthorizesByPermission;
 use App\Http\Requests\Concerns\ValidatesAlertAudience;
 use App\Http\Requests\Concerns\ValidatesNotificationConditions;
+use App\Models\NotificationRule;
 use App\Rules\RunnableCron;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateNotificationRuleRequest extends FormRequest
@@ -35,5 +37,10 @@ class UpdateNotificationRuleRequest extends FormRequest
             'severity' => ['sometimes', 'nullable', 'string', 'in:critical,high,medium,low,info'],
             'enabled' => ['sometimes', 'boolean'],
         ], $this->alertAudienceRules(), $this->conditionsRules());
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(fn (Validator $v) => $this->assertConditionParams($v, NotificationRule::find((int) $this->route('id'))));
     }
 }

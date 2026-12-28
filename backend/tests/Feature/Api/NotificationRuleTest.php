@@ -3,6 +3,7 @@
 use App\Models\NotificationDefinition;
 use App\Models\NotificationRule;
 use App\Models\User;
+use App\Support\NotificationConditionCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
@@ -150,7 +151,7 @@ it('exposes only enabled rules of enabled definitions through the v_notification
 });
 
 it('rechaza una condición sin un valor que sirva a su operador', function (array $condition) {
-    $conditions = ['logic' => 'AND', 'items' => [['table' => 'documents', 'field' => 'status', ...$condition]]];
+    $conditions = ['logic' => 'AND', 'items' => [['table' => 'document_reviews', 'field' => 'status', ...$condition]]];
     $rule = NotificationRule::factory()->create();
 
     foreach ([['POST', '/api/v1/notification-rules'], ['PUT', "/api/v1/notification-rules/{$rule->id}"]] as [$verb, $url]) {
@@ -171,7 +172,7 @@ it('rechaza una condición sin un valor que sirva a su operador', function (arra
 ]);
 
 it('admite cada operador con su valor', function (array $condition) {
-    $conditions = ['logic' => 'OR', 'items' => [['table' => 'documents', 'field' => 'status', ...$condition]]];
+    $conditions = ['logic' => 'OR', 'items' => [['table' => 'document_reviews', 'field' => 'status', ...$condition]]];
 
     $this->postJson('/api/v1/notification-rules', [
         'evaluator_key' => 'dms.pending_validations_threshold', 'name' => 'Regla', 'schedule_cron' => '0 7 * * *', 'conditions' => $conditions,
@@ -182,3 +183,76 @@ it('admite cada operador con su valor', function (array $condition) {
     [['op' => 'eq', 'value' => 'draft']], [['op' => 'eq', 'value' => false]], [['op' => 'gt', 'value' => 0]],
     [['op' => 'in', 'value' => ['a', 'b']]], [['op' => 'is_null']], [['op' => 'is_null', 'value' => null]], [['op' => 'within_days', 'value' => 0]],
 ]);
+
+/** @param array<string, mixed> $body */
+function assertRuleRejected(array $body, string $error): void
+{
+    $rule = NotificationRule::factory()->create();
+    $base = ['evaluator_key' => 'dms.pending_validations_threshold', 'name' => 'Regla', 'schedule_cron' => '0 7 * * *'];
+
+    test()->postJson('/api/v1/notification-rules', [...$base, ...$body])->assertUnprocessable()->assertJsonValidationErrorFor($error);
+    test()->putJson("/api/v1/notification-rules/{$rule->id}", $body)->assertUnprocessable()->assertJsonValidationErrorFor($error);
+    expect(NotificationRule::count())->toBe(1)->and($rule->fresh()->conditions)->toBeNull();
+}
+
+it('solo admite condiciones sobre los campos previstos', function (array $items, string $error) {
+    assertRuleRejected(['conditions' => ['logic' => 'AND', 'items' => $items]], $error);
+})->with(function () {
+    $item = fn (mixed $table, mixed $field) => ['table' => $table, 'field' => $field, 'op' => 'is_not_null'];
+
+    return [
+        'contenido de un bloque' => [[$item('document_blocks', 'content')], 'conditions.items.0.field'],
+        'texto de un comentario' => [[$item('comments', 'body')], 'conditions.items.0.field'],
+        'segunda condición' => [[$item('document_blocks', 'is_filled'), $item('document_blocks', 'content')], 'conditions.items.1.field'],
+        'campo de otra tabla' => [[$item('documents', 'reviewer_id')], 'conditions.items.0.field'],
+        'tabla no prevista' => [[$item('users', 'id')], 'conditions.items.0.table'],
+        'tabla que no es un texto' => [[$item(['documents'], 'created_at')], 'conditions.items.0.table'],
+    ];
+});
+
+it('solo admite avisar a una columna con personas, y un máximo de filas', function (array $params, string $error) {
+    assertRuleRejected([
+        'params' => $params,
+        'conditions' => ['logic' => 'AND', 'items' => [['table' => 'document_blocks', 'field' => 'is_filled', 'op' => 'eq', 'value' => true]]],
+    ], $error);
+})->with([
+    'columna con contenido' => [['recipient_column' => 'content'], 'params.recipient_column'],
+    'columna de otra tabla' => [['recipient_column' => 'reviewer_id'], 'params.recipient_column'],
+    'columna que no es un texto' => [['recipient_column' => ['locked_by']], 'params.recipient_column'],
+    'demasiadas filas' => [['max_rows' => 1001], 'params.max_rows'],
+    'ninguna fila' => [['max_rows' => 0], 'params.max_rows'],
+    'filas que no son un número' => [['max_rows' => '10'], 'params.max_rows'],
+]);
+
+it('guarda los parámetros admitidos sin perder los demás', function () {
+    $conditions = ['logic' => 'AND', 'items' => [['table' => 'document_blocks', 'field' => 'is_filled', 'op' => 'eq', 'value' => true]]];
+
+    $id = $this->postJson('/api/v1/notification-rules', [
+        'evaluator_key' => 'dms.pending_validations_threshold', 'name' => 'Regla', 'schedule_cron' => '0 7 * * *',
+        'params' => ['recipient_column' => 'locked_by', 'max_rows' => 1000, 'threshold' => 3], 'conditions' => $conditions,
+    ])->assertCreated()->json('data.id');
+
+    expect(NotificationRule::sole()->params)->toEqual(['recipient_column' => 'locked_by', 'max_rows' => 1000, 'threshold' => 3]);
+
+    // Al editar solo una parte, se compara con la que está guardada.
+    $this->putJson("/api/v1/notification-rules/{$id}", ['params' => ['recipient_column' => 'last_edited_by']])->assertOk();
+    $this->putJson("/api/v1/notification-rules/{$id}", ['params' => ['recipient_column' => 'reviewer_id']])
+        ->assertUnprocessable()->assertJsonValidationErrorFor('params.recipient_column');
+    $this->putJson("/api/v1/notification-rules/{$id}", ['conditions' => ['logic' => 'AND', 'items' => [['table' => 'comments', 'field' => 'author_id', 'op' => 'is_not_null']]]])
+        ->assertUnprocessable()->assertJsonValidationErrorFor('params.recipient_column');
+});
+
+it('admite todos los campos que ofrece el formulario', function () {
+    $catalog = base_path('../frontend/src/features/panel-alerts/data/conditionFieldCatalog.ts');
+    if (! is_file($catalog)) {
+        $this->markTestSkipped('Solo está el backend, sin el formulario.');
+    }
+
+    preg_match_all("/^ {4}key: '(\w+)'|^ {6}\{ key: '(\w+)'/m", file_get_contents($catalog), $matches, PREG_SET_ORDER);
+    $offered = [];
+    foreach ($matches as $match) {
+        isset($match[2]) ? $offered[$table][] = $match[2] : $table = $match[1];
+    }
+
+    expect($offered)->toEqual(array_map(fn (array $table) => $table['fields'], NotificationConditionCatalog::TABLES));
+});

@@ -1,7 +1,7 @@
 /**
  * Static catalog of FDW tables and their fields available for the generic
- * condition engine. Must stay in sync with ConditionCompiler::ALLOWED_TABLES
- * and ConditionOperators in maya_dms.
+ * condition engine. Must stay in sync with NotificationConditionCatalog (this
+ * backend) and with ConditionCatalog and ConditionOperators in maya_dms.
  *
  * field.type drives which operators and value inputs appear in the UI.
  */
