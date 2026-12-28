@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Broadcasting\CloseLongLivedConnections;
+use Laravel\Reverb\Protocols\Pusher\EventDispatcher;
 use Tests\Concerns\TalksToReverb;
 
 uses(TalksToReverb::class);
@@ -30,4 +32,24 @@ it('limita los mensajes de cada conexión', function () {
 
     expect(array_count_values(array_column($noisy->received, 'event')))->toMatchArray(['pusher:pong' => 59, 'pusher:error' => 1])
         ->and(end($quiet->received)['event'])->toBe('pusher:pong');
+});
+
+it('cierra una conexión cuando pasa de su duración máxima, y deja las demás', function () {
+    $close = $this->app->make(CloseLongLivedConnections::class);
+    $old = $this->connectToReverb('private-notifications.persona-a');
+    $close();
+
+    $this->travel(899)->seconds();
+    $recent = $this->connectToReverb('private-notifications.persona-a');
+    $close();
+    expect($old->open)->toBeTrue();
+
+    $this->travel(1)->seconds();
+    $close();
+
+    expect($old->open)->toBeFalse()
+        ->and($recent->open)->toBeTrue();
+    EventDispatcher::dispatch($recent->app(), ['event' => 'notification.created', 'channel' => 'private-notifications.persona-a', 'data' => []]);
+    expect(array_column($old->received, 'event'))->not->toContain('notification.created')
+        ->and(array_column($recent->received, 'event'))->toContain('notification.created');
 });

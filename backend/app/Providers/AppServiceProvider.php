@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Broadcasting\CloseLongLivedConnections;
 use App\Models\PanelAlert;
 use App\Repositories\Contracts\AlertAudienceRepositoryInterface;
 use App\Repositories\Contracts\ApplicationRepositoryInterface;
@@ -60,9 +61,11 @@ use App\Services\Notifications\NotificationSampleService;
 use App\Services\Notifications\NotificationService;
 use App\Services\PanelAlerts\PanelAlertNotificationService;
 use App\Services\PanelAlerts\PanelAlertService;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Maya\Auth\Models\BaseJwtUser;
 use Maya\Auth\Support\JwtSubject;
@@ -71,12 +74,14 @@ use Maya\Platform\Support\RegistersFdwBootstrap;
 use Maya\Profile\Migrations as ProfileMigrations;
 use Maya\Profile\Repositories\Contracts\UserProfileResolverInterface;
 use Maya\Translations\Migrations as TranslationMigrations;
+use React\EventLoop\Loop;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->singleton(ResilientLogPublisher::class);
+        $this->app->singleton(CloseLongLivedConnections::class);
 
         // Dashboard area — applications, favorites, layout.
         $this->app->singleton(ApplicationRepositoryInterface::class, ApplicationRepository::class);
@@ -174,6 +179,13 @@ class AppServiceProvider extends ServiceProvider
             return JwtSubject::fromRequest($request) !== null
                 ? new BaseJwtUser(JwtSubject::claims($request))
                 : null;
+        });
+
+        // En el bucle del propio Reverb, el único proceso que tiene las conexiones. Un error aquí lo pararía.
+        Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
+            if ($event->command === 'reverb:start') {
+                Loop::addPeriodicTimer(30, static fn () => rescue(static fn () => app(CloseLongLivedConnections::class)()));
+            }
         });
 
         // Morph alias estable para la tabla `translations` (evita guardar el FQCN).

@@ -83,6 +83,11 @@ return [
 
     ],
 
+    // Cuánto puede durar una conexión antes de tener que volver a autorizarse con un token vigente
+    // (App\Broadcasting\CloseLongLivedConnections). El token dura unos minutos y la web abre otra
+    // conexión cada vez que lo renueva, así que esto solo corta las que se han quedado atrás.
+    'max_connection_seconds' => (int) env('REVERB_MAX_CONNECTION_SECONDS', 900),
+
     /*
     |--------------------------------------------------------------------------
     | Reverb Applications
