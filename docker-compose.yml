@@ -106,7 +106,6 @@ services:
       QUEUE_CONNECTION: database
       WORKER_LABEL: "[worker]"
       WORKER_WAIT_MIGRATION: create_notifications_table
-      WORKER_PATCH_CONSUMER: "1"
       WORKER_CONSUMERS: "notifications:consume"
       LOG_STACK: "daily"
     entrypoint: ["/maya_infra/scripts/worker-entrypoint.sh"]
@@ -160,7 +159,7 @@ services:
           echo "[scheduler] waiting for vendor (backend composer install)..."
           while [ ! -f vendor/autoload.php ]; do sleep 3; done
         fi
-        until php artisan migrate:status --no-interaction 2>/dev/null | grep -q "create_alert_rules_table"; do
+        until php artisan migrate:status --pending=1 --no-interaction >/dev/null 2>&1; do
           echo "[scheduler] waiting for migrations..."
           sleep 3
         done
