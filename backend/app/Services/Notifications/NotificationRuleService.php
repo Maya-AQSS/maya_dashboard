@@ -77,7 +77,7 @@ final class NotificationRuleService implements NotificationRuleServiceInterface
         $attributes = $this->audience->attributesForUpdate(
             $updatedBy,
             $data,
-            AlertAudienceDto::fromModel($rule),
+            $rule->audience ?? AlertAudienceDto::allRecipients(),
         );
 
         return NotificationRuleDto::fromModel($this->rules->update($rule, $attributes));

@@ -7,6 +7,7 @@ namespace App\Services\Alerts;
 use App\DTOs\AlertAudienceDto;
 use App\Services\Contracts\AlertAudienceServiceInterface;
 use App\Services\Contracts\AlertAudienceValidatorInterface;
+use Illuminate\Validation\ValidationException;
 
 final class AlertAudienceService implements AlertAudienceServiceInterface
 {
@@ -27,6 +28,14 @@ final class AlertAudienceService implements AlertAudienceServiceInterface
 
     public function attributesForPersist(string $creatorId, array $validated): array
     {
+        $validated['notify_all'] ??= ! $this->targetsGroup($validated);
+
+        if (! $validated['notify_all'] && blank($validated['audience_kind'] ?? null)) {
+            throw ValidationException::withMessages([
+                'audience_kind' => [__('validation.required', ['attribute' => 'audience_kind'])],
+            ]);
+        }
+
         $this->validator->assertCreatorOwnsAudience($creatorId, $validated);
 
         // Non-audience fields pass through; the audience is persisted as a single
@@ -43,7 +52,23 @@ final class AlertAudienceService implements AlertAudienceServiceInterface
             return array_diff_key($validated, array_flip(self::INPUT_KEYS));
         }
 
+        // Elegir un grupo sin decir `notify_all` acota la alerta, aunque hasta ahora fuera para todos.
+        if ($this->targetsGroup($validated)) {
+            $validated['notify_all'] ??= false;
+        }
+
         return $this->attributesForPersist($creatorId, array_merge($current->toApiArray(), $validated));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function targetsGroup(array $data): bool
+    {
+        return array_filter(array_diff_key(
+            array_intersect_key($data, array_flip(self::INPUT_KEYS)),
+            ['notify_all' => true],
+        )) !== [];
     }
 
     public function containsAudienceInput(array $data): bool

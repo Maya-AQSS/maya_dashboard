@@ -92,7 +92,7 @@ final class PanelAlertService implements PanelAlertServiceInterface
         $attributes = $this->audience->attributesForUpdate(
             $updatedBy,
             $data,
-            AlertAudienceDto::fromModel($alert),
+            $alert->audience ?? AlertAudienceDto::nobody(),
         );
         $attributes = $this->applyVisibilityWindow($attributes, $alert);
 

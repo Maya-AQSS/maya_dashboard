@@ -1,5 +1,6 @@
 <?php
 
+use App\DTOs\AlertAudienceDto;
 use App\Models\PanelAlert;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,6 +53,7 @@ function makePanelAlert(array $overrides = []): PanelAlert
         'visible_until' => now()->addDay(),
         'source' => 'manual',
         'created_by' => (string) Str::uuid(),
+        'audience' => AlertAudienceDto::allRecipients(),
     ], $overrides));
 }
 

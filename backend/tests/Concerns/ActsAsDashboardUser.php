@@ -36,7 +36,7 @@ trait ActsAsDashboardUser
     /** @var list<array<string, mixed>> */
     public array $publishedLogs = [];
 
-    protected function signIn(string ...$permissions): void
+    public function signIn(string ...$permissions): void
     {
         config(['broadcasting.default' => 'null', 'messaging.app' => 'maya-dashboard']);
         $this->withoutMiddleware(JwtMiddleware::class);
@@ -53,7 +53,7 @@ trait ActsAsDashboardUser
         });
     }
 
-    protected function createUser(bool $active = true): string
+    public function createUser(bool $active = true): string
     {
         $id = (string) Str::uuid();
         User::forceCreate(['id' => $id, 'email' => "{$id}@maya.test", 'name' => 'Usuario', 'is_active' => $active]);
@@ -61,7 +61,7 @@ trait ActsAsDashboardUser
         return $id;
     }
 
-    protected function grant(string ...$permissions): void
+    public function grant(string ...$permissions): void
     {
         foreach ($permissions as $permission) {
             DB::table('user_resolved_permissions')->insert(['user_id' => $this->userId, 'permission_slug' => $permission]);
@@ -69,13 +69,13 @@ trait ActsAsDashboardUser
         Cache::flush();
     }
 
-    protected function joinTeam(string $userId, string $teamId): void
+    public function joinTeam(string $userId, string $teamId): void
     {
         DB::table('teams')->insertOrIgnore(['id' => $teamId, 'name' => $teamId, 'is_department' => false]);
         DB::table('team_members')->insert(['id' => (string) Str::uuid(), 'team_id' => $teamId, 'user_id' => $userId]);
     }
 
-    protected function teamAudience(string $teamId): AlertAudienceDto
+    public function teamAudience(string $teamId): AlertAudienceDto
     {
         return AlertAudienceDto::fromArray(['notify_all' => false, 'audience_kind' => 'team', 'audience_team_id' => $teamId]);
     }
@@ -85,7 +85,7 @@ trait ActsAsDashboardUser
      *
      * @param  array<string, mixed>  $overrides
      */
-    protected function createAlert(array $overrides = []): PanelAlert
+    public function createAlert(array $overrides = []): PanelAlert
     {
         $alert = PanelAlert::forceCreate(array_merge([
             'text' => 'Aviso',

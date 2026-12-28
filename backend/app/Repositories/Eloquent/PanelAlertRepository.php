@@ -68,7 +68,7 @@ final class PanelAlertRepository implements PanelAlertRepositoryInterface
             ->limit($limit * 3)
             ->get()
             ->filter(function (PanelAlert $alert) use ($userId): bool {
-                return $this->audience->userMatchesAudience($userId, AlertAudienceDto::fromModel($alert));
+                return $this->audience->userMatchesAudience($userId, $alert->audience ?? AlertAudienceDto::nobody());
             })
             ->take($limit)
             ->values();

@@ -55,7 +55,7 @@ final readonly class PanelAlertDto
             createdBy: (string) $m->created_by,
             createdAt: $m->created_at?->toIso8601String() ?? '',
             updatedAt: $m->updated_at?->toIso8601String() ?? '',
-            audience: AlertAudienceDto::fromModel($m),
+            audience: $m->audience ?? AlertAudienceDto::nobody(),
         );
     }
 }

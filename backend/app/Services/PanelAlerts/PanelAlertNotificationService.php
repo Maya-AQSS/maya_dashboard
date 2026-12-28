@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
 use Maya\Messaging\Support\MessagingConfig;
+use RuntimeException;
 use Throwable;
 
 final class PanelAlertNotificationService implements PanelAlertNotificationServiceInterface
@@ -30,6 +31,11 @@ final class PanelAlertNotificationService implements PanelAlertNotificationServi
     public function notifyAfterCommit(int $alertId, string $auditAction): void
     {
         $alert = $this->alerts->findDtoOrFail($alertId);
+
+        if ($alert->audience->isUnreadable()) {
+            report(new RuntimeException("Panel alert {$alertId} has no readable audience: nobody is notified."));
+        }
+
         $recipientIds = iterator_to_array($this->audience->cursorRecipientIdsForAudience($alert->audience), false);
 
         DB::afterCommit(function () use ($alert, $recipientIds, $auditAction): void {
