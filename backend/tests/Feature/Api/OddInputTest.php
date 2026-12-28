@@ -14,6 +14,7 @@ uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 beforeEach(fn () => $this->signIn(
     'dashboard.notifications.index', 'dashboard.notifications.show', 'dashboard.notifications.update',
     'dashboard.panel_alerts.index', 'dashboard.panel_alerts.show', 'dashboard.panel_alerts.update', 'dashboard.panel_alerts.delete',
+    'dashboard.panel_alert_rules.index', 'dashboard.panel_alert_rules.show', 'dashboard.panel_alert_rules.update',
 ));
 
 it('un orden vacío usa el de siempre', function (string $url) {

@@ -14,7 +14,7 @@ uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 
 beforeEach(function () {
     $this->freezeSecond();
-    $this->signIn('dashboard.panel_alerts.index', 'dashboard.notifications.index');
+    $this->signIn('dashboard.panel_alerts.index', 'dashboard.panel_alert_rules.index', 'dashboard.notifications.index');
 });
 
 it('un listado paginado no repite filas ni se salta otras cuando empatan', function (string $url, string $table, Closure $seed) {

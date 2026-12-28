@@ -26,7 +26,7 @@ uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 */
 beforeEach(function () {
     $this->freezeSecond();
-    $this->signIn('dashboard.panel_alerts.create', 'dashboard.panel_alerts.update');
+    $this->signIn('dashboard.panel_alerts.create', 'dashboard.panel_alerts.update', 'dashboard.panel_alert_rules.create', 'dashboard.panel_alert_rules.update');
     $this->joinTeam($this->userId, 'T1');
     $this->outsider = $this->createUser();
     $this->payload = fn (array $audience): array => [
@@ -119,7 +119,7 @@ it('las reglas siguen el mismo criterio', function () {
         ->assertJsonPath('data.notify_all', false);
 
     $seeded = NotificationRule::factory()->create(['audience' => null]);
-    $this->grant('dashboard.panel_alerts.show');
+    $this->grant('dashboard.panel_alert_rules.show');
     $this->getJson("/api/v1/notification-rules/{$seeded->id}")->assertOk()->assertJsonPath('data.notify_all', true);
 });
 

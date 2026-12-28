@@ -10,7 +10,7 @@ use Tests\Concerns\ActsAsDashboardUser;
 uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 
 beforeEach(fn () => $this->signIn(
-    'dashboard.panel_alerts.create', 'dashboard.panel_alerts.update', 'dashboard.panel_alerts.delete', 'dashboard.notifications.update',
+    'dashboard.panel_alerts.update', 'dashboard.panel_alert_rules.create', 'dashboard.panel_alert_rules.update', 'dashboard.panel_alert_rules.delete', 'dashboard.notifications.update',
 ));
 
 it('audita quién desactiva un tipo de aviso', function () {

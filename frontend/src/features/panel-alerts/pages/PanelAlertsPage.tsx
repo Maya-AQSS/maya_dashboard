@@ -52,9 +52,15 @@ export default function PanelAlertsPage() {
   const canCreateAlert = hasPermission(DASHBOARD_PERMISSIONS.panelAlertsCreate)
   const canUpdateAlert = hasPermission(DASHBOARD_PERMISSIONS.panelAlertsUpdate)
   const canDeleteAlert = hasPermission(DASHBOARD_PERMISSIONS.panelAlertsDelete)
+  const canIndexRules = hasPermission(DASHBOARD_PERMISSIONS.panelAlertRulesIndex)
+
+  const visibleTabs: Tab[] = [
+    ...(canIndexAlerts ? (['alerts', 'system'] as const) : []),
+    ...(canIndexRules ? (['rules'] as const) : []),
+  ]
 
   // ── URL-synced filter state ───────────────────────────────────
-  const activeTab = (searchParams.get('tab') as Tab | null) ?? 'alerts'
+  const activeTab = visibleTabs.find((tab) => tab === searchParams.get('tab')) ?? visibleTabs[0]
   const alertPage = Number(searchParams.get('page') ?? '1')
   const alertSearch = searchParams.get('search') ?? ''
   const alertSeverity = (searchParams.get('severity') as Severity | '') ?? ''
@@ -214,7 +220,6 @@ export default function PanelAlertsPage() {
   }
 
   const alertFiltersActive = [alertSearch, alertSeverity, includeExpired ? '' : 'active-only'].filter(Boolean).length
-  const visibleTabs: Tab[] = ['alerts', 'system', 'rules']
 
   const tabLabel = (tab: Tab): string =>
     tab === 'alerts'
@@ -223,7 +228,7 @@ export default function PanelAlertsPage() {
         ? t('panelAlerts.tabSystem')
         : t('panelAlerts.tabRules')
 
-  if (!canIndexAlerts) {
+  if (visibleTabs.length === 0) {
     return (
       <>
         <PageTitle title={t('panelAlerts.pageTitle')} onBack={() => goBack()} />
@@ -244,7 +249,7 @@ export default function PanelAlertsPage() {
             <Button onClick={() => navigate('/panel-alerts/alertas/nueva', { state: buildBackState(location) })}>
               + {t('actions.create')}
             </Button>
-          ) : activeTab === 'rules' && canCreateAlert ? (
+          ) : activeTab === 'rules' && hasPermission(DASHBOARD_PERMISSIONS.panelAlertRulesCreate) ? (
             <Button onClick={() => navigate('/panel-alerts/reglas/nueva', { state: buildBackState(location) })}>
               + {t('actions.create')}
             </Button>
@@ -352,7 +357,11 @@ export default function PanelAlertsPage() {
 
       {/* Scheduled rules tab (level B) */}
       {activeTab === 'rules' && (
-        <ScheduledRulesTab canManage={canUpdateAlert} />
+        <ScheduledRulesTab
+          canUpdate={hasPermission(DASHBOARD_PERMISSIONS.panelAlertRulesUpdate)}
+          canDelete={hasPermission(DASHBOARD_PERMISSIONS.panelAlertRulesDelete)}
+          canTest={canUpdateAlert}
+        />
       )}
 
       <ConfirmDialog {...confirmState} onCancel={closeConfirm} />

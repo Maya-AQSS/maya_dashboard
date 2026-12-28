@@ -20,7 +20,7 @@ class UpdateNotificationRuleRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->userHasPermission('dashboard.panel_alerts.update');
+        return $this->userHasPermission('dashboard.panel_alert_rules.update');
     }
 
     /**

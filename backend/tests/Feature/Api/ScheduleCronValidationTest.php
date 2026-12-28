@@ -10,7 +10,7 @@ use Tests\Concerns\ActsAsDashboardUser;
 uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 
 beforeEach(function () {
-    $this->signIn('dashboard.panel_alerts.create', 'dashboard.panel_alerts.update');
+    $this->signIn('dashboard.panel_alerts.create', 'dashboard.panel_alerts.update', 'dashboard.panel_alert_rules.create', 'dashboard.panel_alert_rules.update');
     NotificationDefinition::factory()->scheduled()->create(['key' => 'x.scheduled']);
 
     $this->send = function (string $case, string $cron) {

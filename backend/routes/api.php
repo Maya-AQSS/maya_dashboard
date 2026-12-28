@@ -85,11 +85,11 @@ Route::middleware('auth.keycloak')->prefix('v1/notification-definitions')->group
 
 // Notification rules — configurable scheduled-rule instances (level B).
 Route::middleware('auth.keycloak')->prefix('v1/notification-rules')->group(function () {
-    Route::get('/',       [NotificationRuleController::class, 'index'])->middleware('permission:dashboard.panel_alerts.index');
-    Route::post('/',      [NotificationRuleController::class, 'store'])->middleware('permission:dashboard.panel_alerts.create');
-    Route::get('/{id}',   [NotificationRuleController::class, 'show'])->middleware('permission:dashboard.panel_alerts.show');
-    Route::put('/{id}',   [NotificationRuleController::class, 'update'])->middleware('permission:dashboard.panel_alerts.update');
-    Route::delete('/{id}', [NotificationRuleController::class, 'destroy'])->middleware('permission:dashboard.panel_alerts.delete');
+    Route::get('/',       [NotificationRuleController::class, 'index'])->middleware('permission:dashboard.panel_alert_rules.index');
+    Route::post('/',      [NotificationRuleController::class, 'store'])->middleware('permission:dashboard.panel_alert_rules.create');
+    Route::get('/{id}',   [NotificationRuleController::class, 'show'])->middleware('permission:dashboard.panel_alert_rules.show');
+    Route::put('/{id}',   [NotificationRuleController::class, 'update'])->middleware('permission:dashboard.panel_alert_rules.update');
+    Route::delete('/{id}', [NotificationRuleController::class, 'destroy'])->middleware('permission:dashboard.panel_alert_rules.delete');
 });
 
 // Panel Alerts (manual alerts for dashboard widget + bell)

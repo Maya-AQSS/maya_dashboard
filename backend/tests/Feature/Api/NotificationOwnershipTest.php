@@ -12,7 +12,7 @@ use Tests\Concerns\ActsAsDashboardUser;
 uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 
 beforeEach(fn () => $this->signIn(
-    'dashboard.notifications.index', 'dashboard.notifications.show', 'dashboard.notifications.update', 'dashboard.panel_alerts.show',
+    'dashboard.notifications.index', 'dashboard.notifications.show', 'dashboard.notifications.update', 'dashboard.panel_alerts.show', 'dashboard.panel_alert_rules.show',
 ));
 
 it('reconoce y resuelve un aviso propio, y no el de otro', function (string $action, string $field) {

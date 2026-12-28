@@ -19,7 +19,7 @@ class StoreNotificationRuleRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->userHasPermission('dashboard.panel_alerts.create');
+        return $this->userHasPermission('dashboard.panel_alert_rules.create');
     }
 
     protected function prepareForValidation(): void
