@@ -106,7 +106,7 @@ class NotificationIngestionService implements NotificationIngestionServiceInterf
             ]);
         }
 
-        $notificationModel = $this->repo->upsertByMessageId($messageId, [
+        $notificationModel = $this->repo->createOnceByMessageId($messageId, [
             'app' => $dto->app,
             'type' => $dto->type,
             'recipient_id' => $recipientId,

@@ -11,7 +11,6 @@ use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Support\Search\AccentSearch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 
 final class NotificationRepository implements NotificationRepositoryInterface
@@ -139,16 +138,9 @@ final class NotificationRepository implements NotificationRepositoryInterface
         return Notification::query()->where('message_id', $messageId)->exists();
     }
 
-    public function upsertByMessageId(string $messageId, array $attributes): Notification
+    public function createOnceByMessageId(string $messageId, array $attributes): Notification
     {
-        $notification = Notification::firstOrCreate(['message_id' => $messageId], $attributes);
-
-        if (! $notification->wasRecentlyCreated) {
-            // Un mensaje reenviado no cambia cuándo llegó el aviso.
-            $notification->fill(Arr::except($attributes, 'created_at'))->save();
-        }
-
-        return $notification;
+        return Notification::firstOrCreate(['message_id' => $messageId], $attributes);
     }
 
     public function userExists(string $keycloakId): bool

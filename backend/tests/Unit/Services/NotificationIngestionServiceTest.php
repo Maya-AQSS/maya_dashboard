@@ -31,7 +31,7 @@ beforeEach(function () {
 it('returns false when recipient_keycloak_id is empty', function () {
     $repo = Mockery::mock(NotificationRepositoryInterface::class);
     $repo->shouldReceive('userExists')->never();
-    $repo->shouldReceive('upsertByMessageId')->never();
+    $repo->shouldReceive('createOnceByMessageId')->never();
 
     $service = makeNotificationIngestionService($repo);
 
@@ -54,7 +54,7 @@ it('returns false when recipient user does not exist in DB', function () {
 
     $repo = Mockery::mock(NotificationRepositoryInterface::class);
     $repo->shouldReceive('userExists')->once()->with($keycloakId)->andReturn(false);
-    $repo->shouldReceive('upsertByMessageId')->never();
+    $repo->shouldReceive('createOnceByMessageId')->never();
 
     $service = makeNotificationIngestionService($repo);
 
@@ -131,7 +131,7 @@ it('publishes LAR-DASH-003 when payload is malformed', function () {
 
     $repo = Mockery::mock(NotificationRepositoryInterface::class);
     $repo->shouldReceive('userExists')->never();
-    $repo->shouldReceive('upsertByMessageId')->never();
+    $repo->shouldReceive('createOnceByMessageId')->never();
 
     $service = makeNotificationIngestionService($repo, new ResilientLogPublisher($logPublisher));
 
@@ -146,7 +146,7 @@ it('returns true and upserts when recipient user exists', function () {
 
     $repo = Mockery::mock(NotificationRepositoryInterface::class);
     $repo->shouldReceive('userExists')->once()->with($keycloakId)->andReturn(true);
-    $repo->shouldReceive('upsertByMessageId')
+    $repo->shouldReceive('createOnceByMessageId')
         ->once()
         ->with($messageId, Mockery::on(fn ($args) => $args['recipient_id'] === $keycloakId && $args['title'] === 'New User'))
         ->andReturn($notification);
@@ -174,7 +174,7 @@ it('caches known user IDs — userExists called only once for repeated ingestion
     $repo = Mockery::mock(NotificationRepositoryInterface::class);
     // userExists should be called exactly once (second call uses in-memory cache)
     $repo->shouldReceive('userExists')->once()->with($keycloakId)->andReturn(true);
-    $repo->shouldReceive('upsertByMessageId')->twice()->andReturn($notification);
+    $repo->shouldReceive('createOnceByMessageId')->twice()->andReturn($notification);
 
     $service = makeNotificationIngestionService($repo);
 
@@ -199,7 +199,7 @@ it('uses now() when created_at is absent', function () {
 
     $repo = Mockery::mock(NotificationRepositoryInterface::class);
     $repo->shouldReceive('userExists')->andReturn(true);
-    $repo->shouldReceive('upsertByMessageId')
+    $repo->shouldReceive('createOnceByMessageId')
         ->once()
         ->with($messageId, Mockery::on(fn ($args) => isset($args['created_at'])))
         ->andReturn($notification);
@@ -227,7 +227,7 @@ it('passes metadata and channels arrays correctly', function () {
 
     $repo = Mockery::mock(NotificationRepositoryInterface::class);
     $repo->shouldReceive('userExists')->andReturn(true);
-    $repo->shouldReceive('upsertByMessageId')
+    $repo->shouldReceive('createOnceByMessageId')
         ->once()
         ->with($messageId, Mockery::on(fn ($args) => $args['channels'] === ['app', 'email'] && $args['metadata'] === ['key' => 'val']))
         ->andReturn($notification);
@@ -256,7 +256,7 @@ describe('catalog gate and defaults', function () {
 
         $repo = Mockery::mock(NotificationRepositoryInterface::class);
         $repo->shouldReceive('userExists')->never();
-        $repo->shouldReceive('upsertByMessageId')->never();
+        $repo->shouldReceive('createOnceByMessageId')->never();
 
         $service = makeNotificationIngestionService($repo);
 
@@ -285,7 +285,7 @@ describe('catalog gate and defaults', function () {
         $captured = null;
         $repo = Mockery::mock(NotificationRepositoryInterface::class);
         $repo->shouldReceive('userExists')->andReturn(true);
-        $repo->shouldReceive('upsertByMessageId')->once()->andReturnUsing(function ($mid, $args) use (&$captured, $keycloakId) {
+        $repo->shouldReceive('createOnceByMessageId')->once()->andReturnUsing(function ($mid, $args) use (&$captured, $keycloakId) {
             $captured = $args;
 
             return new \App\Models\Notification(['recipient_id' => $keycloakId]);

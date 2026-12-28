@@ -65,15 +65,18 @@ it('recorta un título largo en vez de perder el aviso', function () {
     expect(mb_strlen(Notification::sole()->title))->toBe(200);
 });
 
-it('un mensaje reenviado no duplica el aviso, no cambia su fecha y no vuelve a sonar', function () {
+it('un mensaje con un id repetido no duplica el aviso ya guardado, no lo cambia y no vuelve a sonar', function () {
     Event::fake([NotificationCreated::class]);
-    ($this->ingest)(messageId: 'mismo');
-    $receivedAt = now();
+    ($this->ingest)(['url' => '/uno'], 'mismo');
+    $saved = Notification::sole()->getAttributes();
     $this->travel(5)->minutes();
 
-    expect(($this->ingest)(messageId: 'mismo'))->toBeTrue();
+    expect(($this->ingest)([
+        'app' => 'maya-logs', 'type' => 'y', 'title' => 'Otro', 'body' => 'Otro', 'url' => '/otro',
+        'severity' => 'critical', 'recipient_keycloak_id' => $this->createUser(),
+    ], 'mismo'))->toBeTrue();
 
-    expect(Notification::sole()->created_at->equalTo($receivedAt))->toBeTrue();
+    expect(Notification::sole()->getAttributes())->toBe($saved);
     Event::assertDispatchedTimes(NotificationCreated::class, 1);
 });
 
