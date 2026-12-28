@@ -10,6 +10,7 @@ use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Support\Search\AccentSearch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 
 final class NotificationRepository implements NotificationRepositoryInterface
 {
@@ -119,7 +120,14 @@ final class NotificationRepository implements NotificationRepositoryInterface
 
     public function upsertByMessageId(string $messageId, array $attributes): Notification
     {
-        return Notification::updateOrCreate(['message_id' => $messageId], $attributes);
+        $notification = Notification::firstOrCreate(['message_id' => $messageId], $attributes);
+
+        if (! $notification->wasRecentlyCreated) {
+            // Un mensaje reenviado no cambia cuándo llegó el aviso.
+            $notification->fill(Arr::except($attributes, 'created_at'))->save();
+        }
+
+        return $notification;
     }
 
     public function userExists(string $keycloakId): bool

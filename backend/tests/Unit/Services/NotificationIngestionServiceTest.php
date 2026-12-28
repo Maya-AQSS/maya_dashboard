@@ -91,7 +91,7 @@ it('publishes LAR-DASH-004 when recipient user does not exist in DB', function (
             array $metadata,
             ?string $app,
         ) use ($keycloakId): bool {
-            return $severity === 'low'
+            return $severity === 'medium'
                 && $errorCode === 'LAR-DASH-004'
                 && $app === 'maya-dashboard'
                 && $metadata['recipient_keycloak_id'] === $keycloakId;
@@ -123,7 +123,7 @@ it('publishes LAR-DASH-003 when payload is malformed', function () {
             array $metadata,
             ?string $app,
         ): bool {
-            return $severity === 'low'
+            return $severity === 'medium'
                 && $errorCode === 'LAR-DASH-003'
                 && $app === 'maya-dashboard'
                 && $metadata['payload_keys'] === ['title'];

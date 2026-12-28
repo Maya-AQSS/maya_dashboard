@@ -39,6 +39,6 @@ class ConsumeNotifications extends ConsumeQueueCommand
 
     public function ingest(array $payload, AMQPMessage $message): void
     {
-        $this->ingestion->ingest($payload, (string) $message->get('message_id'));
+        $this->ingestion->ingest($payload, $message->has('message_id') ? (string) $message->get('message_id') : '');
     }
 }

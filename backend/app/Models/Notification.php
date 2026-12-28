@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Model;
     'scope',
     'channels',
     'metadata',
+    'created_at',
     'read_at',
     'acknowledged_at',
     'acknowledged_by',
