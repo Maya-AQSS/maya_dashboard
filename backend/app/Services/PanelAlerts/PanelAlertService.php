@@ -9,15 +9,27 @@ use App\DTOs\PanelAlertDto;
 use App\Models\PanelAlert;
 use App\Repositories\Contracts\PanelAlertRepositoryInterface;
 use App\Services\Contracts\AlertAudienceServiceInterface;
+use App\Services\Contracts\PanelAlertNotificationServiceInterface;
 use App\Services\Contracts\PanelAlertServiceInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Maya\Http\Pagination\PaginatedDto;
 
 final class PanelAlertService implements PanelAlertServiceInterface
 {
+    /**
+     * Columnas cuyo cambio vuelve a avisar a los destinatarios: contenido, presentación, ventana y
+     * audiencia. Cambiar solo el cron o la duración no avisa.
+     */
+    private const NOTIFY_ON_CHANGE = [
+        'text', 'severity', 'action_label', 'action_url',
+        'visible_from', 'visible_until', 'audience',
+    ];
+
     public function __construct(
         private readonly PanelAlertRepositoryInterface $alerts,
         private readonly AlertAudienceServiceInterface $audience,
+        private readonly PanelAlertNotificationServiceInterface $notifications,
     ) {}
 
     /**
@@ -62,10 +74,13 @@ final class PanelAlertService implements PanelAlertServiceInterface
         $attributes = $this->audience->attributesForPersist($createdBy, $data);
         $attributes = $this->applyVisibilityWindow($attributes);
 
-        $alert = $this->alerts->create(array_merge($attributes, ['created_by' => $createdBy]));
-        $this->syncAlertTranslations($alert, $textMap, $labelMap);
+        return DB::transaction(function () use ($attributes, $createdBy, $textMap, $labelMap): PanelAlertDto {
+            $alert = $this->alerts->create(array_merge($attributes, ['created_by' => $createdBy]));
+            $this->syncAlertTranslations($alert, $textMap, $labelMap);
+            $this->notifications->notifyAfterCommit($alert->id, 'notified');
 
-        return PanelAlertDto::fromModel($alert->fresh(['translations']));
+            return PanelAlertDto::fromModel($alert->fresh(['translations']));
+        });
     }
 
     public function update(int $id, array $data, string $updatedBy): PanelAlertDto
@@ -81,10 +96,32 @@ final class PanelAlertService implements PanelAlertServiceInterface
         );
         $attributes = $this->applyVisibilityWindow($attributes, $alert);
 
-        $alert = $this->alerts->update($alert, $attributes);
-        $this->syncAlertTranslations($alert, $textMap, $labelMap);
+        return DB::transaction(function () use ($alert, $attributes, $textMap, $labelMap): PanelAlertDto {
+            $texts = $this->textsByLocale($alert);
 
-        return PanelAlertDto::fromModel($alert->fresh(['translations']));
+            $alert = $this->alerts->update($alert, $attributes);
+            $this->syncAlertTranslations($alert, $textMap, $labelMap);
+            $updated = $alert->fresh(['translations']);
+
+            // Un cambio solo en otro idioma no toca la fila, pero sí lo que leen los destinatarios.
+            if ($alert->wasChanged(self::NOTIFY_ON_CHANGE) || $this->textsByLocale($updated) != $texts) {
+                $this->notifications->notifyAfterCommit($alert->id, 'renotified');
+            }
+
+            return PanelAlertDto::fromModel($updated);
+        });
+    }
+
+    /**
+     * @return array<string, array<string, string|null>>
+     */
+    private function textsByLocale(PanelAlert $alert): array
+    {
+        // Las alertas anteriores a las traducciones solo tienen el texto de la fila.
+        return $alert->translationsMap() + [
+            'text' => [$alert->default_locale => $alert->text],
+            'action_label' => [$alert->default_locale => $alert->action_label],
+        ];
     }
 
     /**

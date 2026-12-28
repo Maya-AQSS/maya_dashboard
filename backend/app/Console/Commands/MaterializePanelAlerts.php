@@ -15,9 +15,15 @@ class MaterializePanelAlerts extends Command
 {
     public function handle(PanelAlertMaterializer $materializer): int
     {
-        $count = $materializer->run();
+        ['materialized' => $materialized, 'failed' => $failed] = $materializer->run();
 
-        $this->info("Re-materialized {$count} recurring panel alert(s).");
+        $this->info("Re-materialized {$materialized} recurring panel alert(s).");
+
+        if ($failed > 0) {
+            $this->error("{$failed} recurring panel alert(s) could not be processed.");
+
+            return self::FAILURE;
+        }
 
         return self::SUCCESS;
     }

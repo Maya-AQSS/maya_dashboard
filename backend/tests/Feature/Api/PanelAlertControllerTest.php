@@ -139,7 +139,6 @@ it('dispatches notification publish and audit events when a panel alert is store
     $auditPublisher->shouldReceive('publish')->twice();
     $this->app->instance(AuditPublisher::class, $auditPublisher);
 
-    $this->app->forgetInstance(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class);
 
     $payload = [
         'text' => 'Aviso importante para todo el centro',
@@ -211,15 +210,15 @@ it('rejects store when visible_until is before visible_from', function () {
 it('updates a panel alert with valid data and re-notifies recipients', function () {
     $alert = makePanelAlert(['severity' => 'low', 'text' => 'Original text', 'created_by' => $this->userId]);
 
-    // Edit now both audits ('updated') and re-notifies ('renotified') — fix B1.
+    // Edit both audits ('updated') and re-notifies ('renotified') — fix B1.
     $auditPublisher = Mockery::mock(AuditPublisher::class);
     $auditPublisher->shouldReceive('publish')->withArgs(fn (...$args): bool => $args[3] === 'updated')->once();
     $auditPublisher->shouldReceive('publish')->withArgs(fn (...$args): bool => $args[3] === 'renotified')->once();
     $this->app->instance(AuditPublisher::class, $auditPublisher);
 
-    $notify = Mockery::mock(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class);
-    $notify->shouldReceive('notifyUsersOfNewAlert')->once()->andReturn(1);
-    $this->app->instance(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class, $notify);
+    $notificationPublisher = Mockery::mock(NotificationPublisher::class);
+    $notificationPublisher->shouldReceive('send')->once();
+    $this->app->instance(NotificationPublisher::class, $notificationPublisher);
 
     $response = $this->putJson("/api/v1/panel-alerts/{$alert->id}", [
         'text' => 'Updated text',
@@ -250,7 +249,6 @@ it('deletes a panel alert and returns 204', function () {
     $auditPublisher = Mockery::mock(AuditPublisher::class);
     $auditPublisher->shouldReceive('publish')->once()->withArgs(fn (...$args): bool => $args[3] === 'deleted');
     $this->app->instance(AuditPublisher::class, $auditPublisher);
-    $this->app->forgetInstance(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class);
 
     $response = $this->deleteJson("/api/v1/panel-alerts/{$alert->id}");
 

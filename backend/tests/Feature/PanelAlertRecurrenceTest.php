@@ -1,28 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 use App\DTOs\AlertAudienceDto;
 use App\Models\PanelAlert;
+use App\Repositories\Contracts\AlertAudienceRepositoryInterface;
 use App\Services\Contracts\AlertAudienceServiceInterface;
-use App\Services\Contracts\PanelAlertNotificationServiceInterface;
 use App\Services\PanelAlerts\PanelAlertMaterializer;
 use App\Services\PanelAlerts\PanelAlertService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
-use Maya\Messaging\Publishers\AuditPublisher;
+use Tests\Concerns\ActsAsDashboardUser;
 
-uses(RefreshDatabase::class);
+uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 
-beforeEach(function () {
-    config(['broadcasting.default' => 'null']);
-
-    // Observer side effects: silence audit, count notifications.
-    $this->app->instance(AuditPublisher::class, Mockery::mock(AuditPublisher::class)->shouldIgnoreMissing());
-
-    $this->notifySpy = Mockery::mock(PanelAlertNotificationServiceInterface::class);
-    $this->notifySpy->shouldReceive('notifyUsersOfNewAlert')->andReturn(3)->byDefault();
-    $this->app->instance(PanelAlertNotificationServiceInterface::class, $this->notifySpy);
-});
+beforeEach(fn () => $this->signIn());
 
 function recurringAlert(array $overrides = []): PanelAlert
 {
@@ -36,6 +30,7 @@ function recurringAlert(array $overrides = []): PanelAlert
         'last_materialized_at' => now()->subDays(8),
         'source' => 'manual',
         'created_by' => (string) Str::uuid(),
+        'audience' => AlertAudienceDto::allRecipients(),
     ], $overrides));
 }
 
@@ -49,9 +44,10 @@ it('re-materializes a recurring alert whose cron is due', function () {
 
     $alert = recurringAlert();
 
-    $count = app(PanelAlertMaterializer::class)->run($now);
+    $this->sentNotifications = [];
 
-    expect($count)->toBe(1);
+    expect(app(PanelAlertMaterializer::class)->run($now))->toBe(['materialized' => 1, 'failed' => 0])
+        ->and($this->sentNotifications)->toHaveCount(1);
 
     $alert->refresh();
     expect($alert->visible_from->toDateTimeString())->toBe('2026-06-08 10:00:00');
@@ -65,36 +61,54 @@ it('does not re-materialize when the cron is not yet due', function () {
     // Tuesday — next Monday run hasn't happened since last materialization.
     $now = Carbon::parse('2026-06-09 10:00:00');
 
-    expect(app(PanelAlertMaterializer::class)->run($now))->toBe(0);
+    expect(app(PanelAlertMaterializer::class)->run($now)['materialized'])->toBe(0);
 });
 
 it('ignores non-recurring alerts', function () {
     PanelAlert::factory()->create(['schedule_cron' => null]);
 
-    expect(app(PanelAlertMaterializer::class)->run(now()))->toBe(0);
+    expect(app(PanelAlertMaterializer::class)->run(now())['materialized'])->toBe(0);
 });
 
-// ─── Edit re-notifies (fix B1) ───────────────────────────────────────────────
+// ─── Una alerta que falla no detiene a las demás ─────────────────────────────
 
-it('re-notifies recipients when an alert is edited (content/window change)', function () {
-    $alert = PanelAlert::factory()->create(['text' => 'Original']);
-    // created() fired one notification.
-    $this->notifySpy->shouldHaveReceived('notifyUsersOfNewAlert')->once();
+it('sigue con las demás si el cron de una alerta no se puede calcular', function (string $cron) {
+    Exceptions::fake();
+    $broken = recurringAlert(['schedule_cron' => $cron]);
+    $healthy = recurringAlert(['schedule_cron' => '* * * * *']);
 
-    $alert->update(['text' => 'Edited text']);
+    $this->artisan('panel-alerts:materialize')
+        ->expectsOutputToContain('Re-materialized 1 ')
+        ->expectsOutputToContain('1 recurring panel alert(s) could not be processed')
+        ->assertFailed();
 
-    // updated() with a notify-worthy change fires a second notification.
-    $this->notifySpy->shouldHaveReceived('notifyUsersOfNewAlert')->twice();
-});
+    expect($healthy->fresh()->last_materialized_at->isToday())->toBeTrue();
+    Exceptions::assertReported(fn (RuntimeException $e): bool => str_contains($e->getMessage(), "Panel alert {$broken->id} "));
+})->with(['30 de febrero' => '0 0 30 2 *', 'sin sentido' => 'cada lunes']);
 
-it('does not re-notify when only non-content fields change', function () {
-    $alert = PanelAlert::factory()->create();
-    $this->notifySpy->shouldHaveReceived('notifyUsersOfNewAlert')->once();
+it('repite en la pasada siguiente la alerta cuyo aviso no se pudo preparar', function () {
+    Exceptions::fake();
+    $this->freezeSecond();
+    $lastRun = now()->subHour();
+    $first = recurringAlert(['schedule_cron' => '* * * * *', 'last_materialized_at' => $lastRun]);
+    $second = recurringAlert(['schedule_cron' => '* * * * *', 'last_materialized_at' => $lastRun]);
 
-    $alert->update(['schedule_cron' => '0 8 * * *', 'last_materialized_at' => now()]);
+    $real = app(AlertAudienceRepositoryInterface::class);
+    $calls = 0;
+    $flaky = Mockery::mock(AlertAudienceRepositoryInterface::class);
+    $flaky->shouldReceive('cursorRecipientIdsForAudience')->andReturnUsing(function ($audience) use ($real, &$calls) {
+        return ++$calls === 1 ? throw new RuntimeException('Odoo caído') : $real->cursorRecipientIdsForAudience($audience);
+    });
+    $this->app->instance(AlertAudienceRepositoryInterface::class, $flaky);
 
-    // No additional notification (schedule_cron/last_materialized_at are not notify-worthy).
-    $this->notifySpy->shouldHaveReceived('notifyUsersOfNewAlert')->once();
+    expect(app(PanelAlertMaterializer::class)->run())->toBe(['materialized' => 1, 'failed' => 1])
+        ->and($first->fresh()->last_materialized_at->equalTo($lastRun))->toBeTrue()
+        ->and($second->fresh()->last_materialized_at->equalTo(now()))->toBeTrue()
+        ->and($this->sentNotifications)->toHaveCount(1);
+
+    expect(app(PanelAlertMaterializer::class)->run())->toBe(['materialized' => 1, 'failed' => 0])
+        ->and($first->fresh()->last_materialized_at->equalTo(now()))->toBeTrue()
+        ->and($this->sentNotifications)->toHaveCount(2);
 });
 
 // ─── Window computation from duration (fix B2) ───────────────────────────────
@@ -106,7 +120,7 @@ it('derives visible_until from duration_minutes on create', function () {
         AlertAudienceDto::allRecipients()->toPersistenceArray(),
     ));
 
-    $service = new PanelAlertService(app(\App\Repositories\Contracts\PanelAlertRepositoryInterface::class), $audience);
+    $service = app()->make(PanelAlertService::class, ['audience' => $audience]);
 
     $dto = $service->create([
         'text' => 'Timed alert',

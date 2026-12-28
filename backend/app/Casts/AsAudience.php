@@ -6,6 +6,7 @@ namespace App\Casts;
 
 use App\DTOs\AlertAudienceDto;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Contracts\Database\Eloquent\ComparesCastableAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @implements CastsAttributes<AlertAudienceDto, AlertAudienceDto|array<string, mixed>>
  */
-final class AsAudience implements CastsAttributes
+final class AsAudience implements CastsAttributes, ComparesCastableAttributes
 {
     /**
      * @param  array<string, mixed>  $attributes
@@ -44,5 +45,14 @@ final class AsAudience implements CastsAttributes
             : AlertAudienceDto::fromArray((array) $value);
 
         return [$key => json_encode($dto->toPersistenceArray())];
+    }
+
+    /**
+     * Por contenido: jsonb devuelve las claves en otro orden y con espacios, y comparar el texto
+     * daría por cambiada una audiencia que es la misma.
+     */
+    public function compare(Model $model, string $key, mixed $firstValue, mixed $secondValue): bool
+    {
+        return $this->get($model, $key, $firstValue, []) == $this->get($model, $key, $secondValue, []);
     }
 }

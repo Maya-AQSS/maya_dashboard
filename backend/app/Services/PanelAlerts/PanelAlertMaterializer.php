@@ -6,42 +6,54 @@ namespace App\Services\PanelAlerts;
 
 use App\Models\PanelAlert;
 use App\Repositories\Contracts\PanelAlertRepositoryInterface;
+use App\Services\Contracts\PanelAlertNotificationServiceInterface;
 use Cron\CronExpression;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+use Throwable;
 
 /**
  * Re-materializes recurring panel alerts: when a recurring alert's cron is due,
  * shifts its visibility window to a fresh occurrence (visible_from = now,
  * visible_until = now + duration_minutes) so it surfaces again in the widget
- * and bell. The PanelAlertObserver picks up the window change and re-notifies.
+ * and bell, and notifies its recipients again.
  */
 final class PanelAlertMaterializer
 {
     public function __construct(
         private readonly PanelAlertRepositoryInterface $alerts,
+        private readonly PanelAlertNotificationServiceInterface $notifications,
     ) {}
 
     /**
-     * @return int number of alerts re-materialized
+     * An alert that fails is reported and retried on the next pass; it never stops the rest.
+     *
+     * @return array{materialized: int, failed: int}
      */
-    public function run(?Carbon $now = null): int
+    public function run(?Carbon $now = null): array
     {
         $now = $now ?? now();
-        $count = 0;
+        $result = ['materialized' => 0, 'failed' => 0];
 
         foreach ($this->alerts->allRecurring() as $alert) {
-            if ($this->isDue($alert, $now)) {
-                $this->materialize($alert, $now);
-                $count++;
+            try {
+                if ($this->isDue($alert, $now)) {
+                    $this->materialize($alert, $now);
+                    $result['materialized']++;
+                }
+            } catch (Throwable $e) {
+                $result['failed']++;
+                report(new RuntimeException("Panel alert {$alert->id} could not be materialized: {$e->getMessage()}", previous: $e));
             }
         }
 
-        return $count;
+        return $result;
     }
 
     public function isDue(PanelAlert $alert, Carbon $now): bool
     {
-        if ($alert->schedule_cron === null || ! CronExpression::isValidExpression($alert->schedule_cron)) {
+        if ($alert->schedule_cron === null) {
             return false;
         }
 
@@ -60,10 +72,14 @@ final class PanelAlertMaterializer
     {
         $duration = $alert->duration_minutes;
 
-        $this->alerts->update($alert, [
-            'visible_from' => $now,
-            'visible_until' => $duration !== null ? $now->copy()->addMinutes((int) $duration) : null,
-            'last_materialized_at' => $now,
-        ]);
+        DB::transaction(function () use ($alert, $now, $duration): void {
+            $this->alerts->update($alert, [
+                'visible_from' => $now,
+                'visible_until' => $duration !== null ? $now->copy()->addMinutes((int) $duration) : null,
+                'last_materialized_at' => $now,
+            ]);
+
+            $this->notifications->notifyAfterCommit($alert->id, 'renotified');
+        });
     }
 }

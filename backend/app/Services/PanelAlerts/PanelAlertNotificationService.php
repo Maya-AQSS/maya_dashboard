@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\PanelAlerts;
 
+use App\DTOs\PanelAlertDto;
 use App\Repositories\Contracts\AlertAudienceRepositoryInterface;
 use App\Repositories\Contracts\PanelAlertRepositoryInterface;
 use App\Services\Contracts\PanelAlertNotificationServiceInterface;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Maya\Messaging\Publishers\NotificationPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
@@ -22,12 +24,32 @@ final class PanelAlertNotificationService implements PanelAlertNotificationServi
         private readonly ResilientLogPublisher $resilientLogPublisher,
         private readonly AlertAudienceRepositoryInterface $audience,
         private readonly PanelAlertRepositoryInterface $alerts,
+        private readonly PanelAlertAuditTrail $audit,
     ) {}
 
-    public function notifyUsersOfNewAlert(int $alertId): int
+    public function notifyAfterCommit(int $alertId, string $auditAction): void
     {
         $alert = $this->alerts->findDtoOrFail($alertId);
+        $recipientIds = iterator_to_array($this->audience->cursorRecipientIdsForAudience($alert->audience), false);
 
+        DB::afterCommit(function () use ($alert, $recipientIds, $auditAction): void {
+            $this->send($alert, $recipientIds);
+
+            $this->audit->record($auditAction, $alert->id, null, [
+                'type' => 'panel_alert.'.$alert->source,
+                // Intentos, no entregas: el publicador no dice si el mensaje llegó al broker.
+                'attempted_count' => count($recipientIds),
+                'severity' => $alert->severity,
+                'source' => $alert->source,
+            ]);
+        });
+    }
+
+    /**
+     * @param  list<string>  $recipientIds
+     */
+    private function send(PanelAlertDto $alert, array $recipientIds): void
+    {
         $type = 'panel_alert.'.$alert->source;
         $title = Str::limit(strip_tags($alert->text), 120, '…');
         $isCritical = in_array($alert->severity, ['critical', 'high'], true);
@@ -55,9 +77,7 @@ final class PanelAlertNotificationService implements PanelAlertNotificationServi
             'i18n' => $i18n,
         ];
 
-        $recipientCount = 0;
-
-        foreach ($this->audience->cursorRecipientIdsForAudience($alert->audience) as $recipientId) {
+        foreach ($recipientIds as $recipientId) {
             try {
                 $this->notificationPublisher->send(
                     type: $type,
@@ -72,7 +92,6 @@ final class PanelAlertNotificationService implements PanelAlertNotificationServi
                     severity: $alert->severity,
                     url: $alert->actionUrl,
                 );
-                $recipientCount++;
             } catch (Throwable $e) {
                 $this->resilientLogPublisher->publishFromThrowable(
                     $e,
@@ -87,7 +106,5 @@ final class PanelAlertNotificationService implements PanelAlertNotificationServi
                 );
             }
         }
-
-        return $recipientCount;
     }
 }
