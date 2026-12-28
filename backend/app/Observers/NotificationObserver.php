@@ -7,7 +7,7 @@ namespace App\Observers;
 use App\Models\User;
 use App\Support\NotificationContent;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
+use Maya\Auth\Support\JwtSubject;
 
 /**
  * CRUD audit Observer para Notification (events.md Caso A). Las notificaciones
@@ -127,7 +127,7 @@ final class NotificationObserver extends BaseAuditObserver
         $to = $recipient ?? $model->recipient_id ?? '—';
 
         // Solo las modificaciones dicen quién las hizo; las altas llegan de la cola, sin sesión.
-        $actor = $action === 'updated' && Auth::id() !== null ? $this->resolveUser((string) Auth::id()) : 'sistema';
+        $actor = ($action === 'updated' ? $this->resolveUser(JwtSubject::fromRequest(request())) : null) ?? 'sistema';
 
         return match (true) {
             $action === 'created' => trans('audit.notification.created', ['label' => $label, 'recipient' => $to], 'es'),

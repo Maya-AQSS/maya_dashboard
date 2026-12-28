@@ -6,14 +6,15 @@ namespace App\Observers;
 
 use App\Observers\Concerns\FormatsAuditValues;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Maya\Auth\Support\JwtSubject;
 use Maya\Messaging\Publishers\AuditPublisher;
 
 /**
  * Base CRUD audit Observer (events.md Caso A). Centraliza el patrón común de los
  * observers de auditoría del dashboard: publica created/updated/deleted vía
- * AuditPublisher tras el commit, atribuyendo al usuario autenticado (o 'system').
+ * AuditPublisher tras el commit, atribuyéndolos al `sub` del token (o a 'system', sin petición): la
+ * vista de personas de Odoo puede no responder o no tener aún a quien hace el cambio.
  * Las subclases solo declaran su entityType().
  */
 abstract class BaseAuditObserver
@@ -78,14 +79,19 @@ abstract class BaseAuditObserver
      */
     private function publish(string $action, Model $model, ?array $previous, ?array $new): void
     {
+        $request = request();
+        $userId = JwtSubject::fromRequest($request);
+
         $this->publisher->publish(
             applicationSlug: self::APPLICATION_SLUG,
             entityType: $this->entityType(),
             entityId: (string) $model->getKey(),
             action: $action,
-            userId: (string) (Auth::id() ?? 'system'),
+            userId: $userId ?? 'system',
             previousValue: $previous,
             newValue: $new,
+            ipAddress: $userId === null ? null : $request->ip(),
+            userAgent: $userId === null ? null : $request->userAgent(),
         );
     }
 }
