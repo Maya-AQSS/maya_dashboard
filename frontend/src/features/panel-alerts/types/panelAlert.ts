@@ -29,6 +29,20 @@ export interface PanelAlert extends AlertAudienceFields {
   updated_at: string
 }
 
+/** Lo que recibe el widget: sin los datos de gestión (autor, audiencia, programación). */
+export type ActivePanelAlert = Pick<
+  PanelAlert,
+  | 'id'
+  | 'text'
+  | 'default_locale'
+  | 'translations'
+  | 'severity'
+  | 'action_label'
+  | 'action_url'
+  | 'visible_from'
+  | 'visible_until'
+>
+
 export interface PanelAlertFilters {
   page?: number
   per_page?: number

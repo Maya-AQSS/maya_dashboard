@@ -1,6 +1,7 @@
 import { buildQueryString } from '@ceedcv-maya/shared-auth-react'
 import { apiGetJson, apiFetchJson } from '../../../api/http'
 import type {
+  ActivePanelAlert,
   CreatePanelAlertInput,
   PaginatedPanelAlerts,
   PanelAlert,
@@ -42,8 +43,8 @@ export async function listPanelAlerts(filters: PanelAlertFilters = {}): Promise<
   }
 }
 
-export async function getActivePanelAlerts(): Promise<PanelAlert[]> {
-  const raw = await apiGetJson<{ data: { alerts: PanelAlert[] } }>('/panel-alerts/active')
+export async function getActivePanelAlerts(): Promise<ActivePanelAlert[]> {
+  const raw = await apiGetJson<{ data: { alerts: ActivePanelAlert[] } }>('/panel-alerts/active')
   return raw.data?.alerts ?? []
 }
 

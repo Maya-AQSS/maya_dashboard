@@ -99,6 +99,26 @@ describe('useUserAlerts', () => {
       expect(result.current.alerts[1].id).toBe('notif:1')
     })
 
+    it('pinta una alerta del panel con los campos que manda la API al widget', async () => {
+      mockGetActivePanelAlerts.mockResolvedValue([{
+        id: 7,
+        text: 'Aviso',
+        default_locale: 'es',
+        translations: { text: { es: 'Aviso' }, action_label: { es: 'Ver' } },
+        severity: 'medium',
+        action_label: 'Ver',
+        action_url: 'https://dms.maya.test',
+        visible_from: '2026-06-01T00:00:00Z',
+        visible_until: null,
+      }])
+      const { result } = renderUserAlerts()
+
+      await waitFor(() => expect(result.current.alerts).toHaveLength(3))
+      expect(result.current.alerts[2]).toEqual({
+        id: 'panel:7', color: 'amber', text: 'Aviso', actionLabel: 'Ver', actionUrl: 'https://dms.maya.test', canDismiss: true,
+      })
+    })
+
     it('expone clockIn del hook de fichaje', () => {
       const { result } = renderUserAlerts()
       expect(result.current.clockIn).toBe(clockInMock)
