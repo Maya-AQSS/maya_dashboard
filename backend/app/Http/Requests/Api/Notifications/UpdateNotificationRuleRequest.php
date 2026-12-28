@@ -29,7 +29,7 @@ class UpdateNotificationRuleRequest extends FormRequest
             'evaluator_key' => ['sometimes', 'string', 'max:128'],
             'name' => ['sometimes', 'string', 'max:200'],
             'description' => ['sometimes', 'nullable', 'string'],
-            'params' => ['sometimes', 'nullable', 'array'],
+            'params' => ['sometimes', 'array'],
             'schedule_cron' => ['sometimes', 'string', 'max:64'],
             'severity' => ['sometimes', 'nullable', 'string', 'in:critical,high,medium,low,info'],
             'enabled' => ['sometimes', 'boolean'],

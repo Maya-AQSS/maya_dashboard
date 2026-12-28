@@ -68,15 +68,22 @@ it('responds with the stored default when enabled is not sent', function () {
         ->and(NotificationRule::sole()->enabled)->toBeTrue();
 });
 
-it('rejects a null enabled', function () {
+it('rechaza enabled y params nulos al crear y al editar', function (string $field) {
     $this->postJson('/api/v1/notification-rules', [
         'evaluator_key' => 'dms.pending_validations_threshold',
-        'name' => 'enabled nulo',
+        'name' => 'Campo nulo',
         'schedule_cron' => '0 7 * * *',
         'notify_all' => true,
-        'enabled' => null,
-    ])->assertStatus(422)->assertJsonValidationErrorFor('enabled');
-});
+        $field => null,
+    ])->assertUnprocessable()->assertJsonValidationErrorFor($field);
+
+    $rule = NotificationRule::factory()->create(['enabled' => true, 'params' => ['threshold' => 20]]);
+    $this->putJson("/api/v1/notification-rules/{$rule->id}", [$field => null])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor($field);
+    expect($rule->fresh()->enabled)->toBeTrue()
+        ->and($rule->fresh()->params)->toBe(['threshold' => 20]);
+})->with(['enabled', 'params']);
 
 it('rejects a rule whose evaluator_key is not a scheduled definition', function () {
     NotificationDefinition::factory()->create(['key' => 'document.published', 'category' => 'event']);

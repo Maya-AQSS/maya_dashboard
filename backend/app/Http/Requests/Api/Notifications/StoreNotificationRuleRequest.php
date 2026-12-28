@@ -34,7 +34,7 @@ class StoreNotificationRuleRequest extends FormRequest
             'evaluator_key' => ['required', 'string', 'max:128'],
             'name' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
-            'params' => ['nullable', 'array'],
+            'params' => ['sometimes', 'array'],
             'schedule_cron' => ['required', 'string', 'max:64'],
             'severity' => ['nullable', 'string', 'in:critical,high,medium,low,info'],
             'enabled' => ['sometimes', 'boolean'],
