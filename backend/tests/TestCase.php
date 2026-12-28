@@ -4,9 +4,24 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
+use Maya\Messaging\Contracts\MessagePublisher;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * Ninguna prueba habla con RabbitMQ. Sin esto, cada publicación sin simular intentaba conectar:
+     * la suite tardaba de segundos a dos minutos según cómo fallara la conexión.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->app->instance(MessagePublisher::class, new class implements MessagePublisher
+        {
+            public function publish(string $exchange, string $routingKey, array $payload, array $properties = []): void {}
+        });
+    }
+
     /**
      * Injects a fake Keycloak JWT user profile into the next test request.
      * This simulates the attribute that JwtMiddleware writes, without needing a real JWT.
