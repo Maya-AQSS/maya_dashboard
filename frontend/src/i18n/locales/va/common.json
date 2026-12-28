@@ -416,6 +416,7 @@
       "textRequired": "El text de l'alerta és obligatori.",
       "visibleFromRequired": "La data d'inici és obligatòria.",
       "visibleFromPast": "La data d'inici no pot ser anterior al moment actual.",
+      "durationRequired": "Una alerta que es repetix necessita una duració o una data de fi.",
       "teamRequired": "Selecciona un equip o departament.",
       "studyTypeRequired": "Selecciona un tipus d'estudi.",
       "studyRequired": "Selecciona un estudi.",

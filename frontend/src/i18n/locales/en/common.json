@@ -416,6 +416,7 @@
       "textRequired": "Alert text is required.",
       "visibleFromRequired": "Start date is required.",
       "visibleFromPast": "Start date cannot be in the past.",
+      "durationRequired": "A recurring alert needs a duration or an end date.",
       "teamRequired": "Select a team or department.",
       "studyTypeRequired": "Select a study type.",
       "studyRequired": "Select a study.",

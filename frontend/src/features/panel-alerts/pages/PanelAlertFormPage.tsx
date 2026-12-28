@@ -69,8 +69,9 @@ export default function PanelAlertFormPage() {
         toast({ tone: 'success', title: t('panelAlerts.updateSuccess') })
       }
       goBack({ replace: true })
-    } catch {
-      toast({ tone: 'danger', title: t('panelAlerts.createError') })
+    } catch (err) {
+      toast({ tone: 'danger', title: t('panelAlerts.errorSave') })
+      throw err // el formulario muestra el motivo que da la API
     } finally {
       setLoading(false)
     }
