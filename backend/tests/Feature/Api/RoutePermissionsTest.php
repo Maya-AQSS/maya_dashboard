@@ -69,15 +69,15 @@ it('exige token en cada ruta con permiso', function (string $verb, string $path)
     $this->json($verb, '/api/v1/'.str_replace('{user}', $this->userId, $path))->assertUnauthorized();
 })->with('rutas con permiso');
 
-it('ninguna ruta de la API queda sin autenticar, salvo la salud del servicio', function () {
+it('ninguna ruta queda sin autenticar, salvo la salud del servicio', function () {
+    // También cuentan las que registra Laravel por su cuenta, fuera de api/.
     $open = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn (RoutingRoute $route): bool => str_starts_with($route->uri(), 'api/'))
         ->reject(fn (RoutingRoute $route): bool => in_array('auth.keycloak', $route->gatherMiddleware(), true))
         ->map(fn (RoutingRoute $route): string => $route->uri())
         ->values()
         ->all();
 
-    expect($open)->toEqualCanonicalizing(['api/v1/health', 'api/v1/health/live', 'api/v1/health/ready']);
+    expect($open)->toEqualCanonicalizing(['up', 'api/v1/health', 'api/v1/health/live', 'api/v1/health/ready']);
 });
 
 it('la petición deniega por sí misma si la ruta pierde su permiso', function (string $verb, string $path) {
