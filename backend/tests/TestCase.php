@@ -58,21 +58,23 @@ abstract class TestCase extends BaseTestCase
      * Evalúa config/<name>.php con las variables de entorno dadas y las restaura después: los
      * ficheros de configuración se cargan al arrancar, con el entorno de las pruebas.
      *
-     * @param  array<string, string>  $env
+     * @param  array<string, string|null>  $env  Con null, la variable no existe.
      * @return array<string, mixed>
      */
     protected function configWithEnv(string $name, array $env): array
     {
         $previous = [];
         foreach ($env as $key => $value) {
-            $previous[$key] = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null];
+            $previous[$key] = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null, getenv($key)];
             $_SERVER[$key] = $_ENV[$key] = $value;
+            putenv($key);
         }
 
         try {
             return require config_path("{$name}.php");
         } finally {
-            foreach ($previous as $key => [$server, $envConst]) {
+            foreach ($previous as $key => [$server, $envConst, $process]) {
+                putenv($process === false ? $key : "{$key}={$process}");
                 if ($server === null) {
                     unset($_SERVER[$key]);
                 } else {
