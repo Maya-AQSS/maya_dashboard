@@ -70,6 +70,20 @@ trait ValidatesNotificationConditions
         $params = $this->has('params') ? $this->input('params') : $current?->params;
         $conditions = $this->has('conditions') ? $this->input('conditions') : $current?->conditions;
 
+        // maya_logs no evalúa una regla con un parámetro que no conoce.
+        if ($this->input('evaluator_key', $current?->evaluator_key) === 'logs.error_spike') {
+            foreach (array_diff(array_keys((array) $params), ['threshold', 'window_seconds']) as $unknown) {
+                $validator->errors()->add("params.{$unknown}", __('validation.prohibited', ['attribute' => $unknown]));
+            }
+        }
+
+        // Los números de los evaluadores: mal escritos, la regla no avisaría nunca o avisaría siempre.
+        foreach (array_intersect(['threshold', 'window_seconds', 'days'], array_keys((array) $params)) as $name) {
+            if (filter_var($params[$name], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]) === false) {
+                $validator->errors()->add("params.{$name}", __('validation.integer', ['attribute' => $name]));
+            }
+        }
+
         $rows = $params['max_rows'] ?? null;
         if ($rows !== null && (! is_int($rows) || $rows < 1 || $rows > NotificationConditionCatalog::MAX_ROWS)) {
             $validator->errors()->add('params.max_rows', __('validation.between.numeric', [

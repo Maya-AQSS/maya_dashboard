@@ -1,21 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\NotificationDefinition;
 use App\Models\NotificationRule;
 use App\Models\User;
+use App\Services\Contracts\AlertAudienceValidatorInterface;
 use App\Support\NotificationConditionCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Maya\Auth\Middleware\JwtMiddleware;
+use Maya\Auth\Middleware\RequirePermissionMiddleware;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     config(['cache.default' => 'array']);
     $this->withoutMiddleware([
-        \Maya\Auth\Middleware\JwtMiddleware::class,
-        \Maya\Auth\Middleware\RequirePermissionMiddleware::class,
+        JwtMiddleware::class,
+        RequirePermissionMiddleware::class,
     ]);
 
     $this->userId = (string) Str::uuid();
@@ -119,9 +124,9 @@ it('lists, shows, updates and deletes rules', function () {
 
 it('persists audience as a value object', function () {
     // Bypass the creator-owns-audience check (covered elsewhere); we test persistence.
-    $validator = Mockery::mock(\App\Services\Contracts\AlertAudienceValidatorInterface::class);
+    $validator = Mockery::mock(AlertAudienceValidatorInterface::class);
     $validator->shouldReceive('assertCreatorOwnsAudience')->andReturnNull();
-    $this->app->instance(\App\Services\Contracts\AlertAudienceValidatorInterface::class, $validator);
+    $this->app->instance(AlertAudienceValidatorInterface::class, $validator);
 
     $response = $this->postJson('/api/v1/notification-rules', [
         'evaluator_key' => 'dms.pending_validations_threshold',
@@ -256,3 +261,19 @@ it('admite todos los campos que ofrece el formulario', function () {
 
     expect($offered)->toEqual(array_map(fn (array $table) => $table['fields'], NotificationConditionCatalog::TABLES));
 });
+
+it('rechaza parámetros que el evaluador no podría usar', function (array $params, string $error) {
+    $rule = NotificationRule::factory()->create([
+        'evaluator_key' => 'logs.error_spike', 'params' => ['window_seconds' => 60, 'threshold' => 10], 'conditions' => null,
+    ]);
+
+    $this->putJson("/api/v1/notification-rules/{$rule->id}", ['params' => $params])
+        ->assertStatus(422)->assertJsonValidationErrorFor($error);
+    expect($rule->fresh()->params)->toEqual(['window_seconds' => 60, 'threshold' => 10]);
+
+    $this->putJson("/api/v1/notification-rules/{$rule->id}", ['params' => ['window_seconds' => 120, 'threshold' => 5]])->assertOk();
+})->with([
+    'ventana en letra' => [['window_seconds' => 'cinco', 'threshold' => 10], 'params.window_seconds'],
+    'umbral cero' => [['window_seconds' => 60, 'threshold' => 0], 'params.threshold'],
+    'parámetro desconocido' => [['window_seconds' => 60, 'treshold' => 10], 'params.treshold'],
+]);
