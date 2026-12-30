@@ -102,6 +102,10 @@ return [
             'title' => 'Documents pending validation',
             'body' => 'You have :count documents pending validation.',
         ],
+        'generic_condition' => [
+            'title' => 'Notification rule',
+            'body' => 'The rule found :count matches in DocuCEED.',
+        ],
     ],
     'logs' => [
         'error_spike' => [
