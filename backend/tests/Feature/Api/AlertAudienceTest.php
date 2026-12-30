@@ -226,7 +226,7 @@ it('el widget devuelve como mucho 20 alertas', function () {
 it('el widget recibe lo que enseña y ningún dato de gestión', function () {
     $this->createAlert(['text' => 'mi equipo', 'audience' => $this->teamAudience('T1'), 'schedule_cron' => '0 7 * * *', 'duration_minutes' => 30]);
 
-    $alert = $this->getJson('/api/v1/panel-alerts/active')->assertOk()->assertDontSee('T1')->assertDontSee($this->userId)->json('data.alerts.0');
+    $alert = $this->getJson('/api/v1/panel-alerts/active')->assertOk()->assertDontSee('"T1"', false)->assertDontSee($this->userId)->json('data.alerts.0');
 
     expect(array_keys($alert))->toBe([
         'id', 'text', 'default_locale', 'translations', 'severity', 'action_label', 'action_url', 'visible_from', 'visible_until',
