@@ -72,13 +72,21 @@ return [
                     'url' => env('REDIS_URL'),
                     'host' => env('REDIS_HOST', '127.0.0.1'),
                     'port' => env('REDIS_PORT', '6379'),
+                    'username' => env('REDIS_USERNAME'),
+                    'password' => env('REDIS_PASSWORD'),
                     'database' => env('REDIS_DB', '0'),
+                    'timeout' => env('REDIS_TIMEOUT', 60),
                 ],
             ],
             'pulse_ingest_interval' => env('REVERB_PULSE_INGEST_INTERVAL', 15),
         ],
 
     ],
+
+    // Cuánto puede durar una conexión antes de tener que volver a autorizarse con un token vigente
+    // (App\Broadcasting\CloseLongLivedConnections). El token dura unos minutos y la web abre otra
+    // conexión cada vez que lo renueva, así que esto solo corta las que se han quedado atrás.
+    'max_connection_seconds' => (int) env('REVERB_MAX_CONNECTION_SECONDS', 900),
 
     /*
     |--------------------------------------------------------------------------
@@ -110,6 +118,15 @@ return [
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
                 'pong_timeout' => env('REVERB_APP_PONG_TIMEOUT', 10),
                 'max_message_size' => env('REVERB_APP_MAX_MESSAGE_SIZE', 10_000),
+                // Solo emite el servidor: por defecto, Reverb deja que quien escucha un canal envíe
+                // mensajes a los demás, y sin límite.
+                'accept_client_events_from' => 'none',
+                'rate_limiting' => [
+                    'enabled' => true,
+                    'max_attempts' => 60,
+                    'decay_seconds' => 60,
+                    'terminate_on_limit' => false,
+                ],
             ],
         ],
 

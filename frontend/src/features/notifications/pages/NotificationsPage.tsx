@@ -6,6 +6,7 @@ import { EditorContentHtml } from '@ceedcv-maya/shared-editor-react'
 import {
   Badge,
   Button,
+  ConfirmDialog,
   DataTable,
   formatDateTime,
   FilterField,
@@ -14,6 +15,7 @@ import {
   Select,
   TextInput,
   useTablePreferences,
+  useConfirm,
   useToast,
   type ColumnDef,
 } from '@ceedcv-maya/shared-ui-react'
@@ -43,7 +45,8 @@ export default function NotificationsPage() {
   const resolveText = useNotificationText()
   const navigate = useNavigate()
   const location = useLocation()
-  const { toast } = useToast()
+  const { show: toast } = useToast()
+  const { confirmState, confirm, closeConfirm } = useConfirm()
   const { hasPermission } = useUserProfile()
 
   const canIndex = hasPermission(DASHBOARD_PERMISSIONS.notificationsIndex)
@@ -79,10 +82,17 @@ export default function NotificationsPage() {
   }
 
   const handleDelete = (n: Notification) => {
-    if (!window.confirm(t('notifications.confirmDelete'))) return
-    onDelete(n.id)
-      .then(() => toast({ tone: 'success', title: t('notifications.deleteSuccess') }))
-      .catch(() => toast({ tone: 'danger', title: t('notifications.deleteError') }))
+    confirm({
+      title: t('actions.delete'),
+      description: t('notifications.confirmDelete'),
+      confirmLabel: t('actions.delete'),
+      cancelLabel: t('actions.cancel'),
+      variant: 'danger',
+      onConfirm: () =>
+        onDelete(n.id)
+          .then(() => { toast({ tone: 'success', title: t('notifications.deleteSuccess') }) })
+          .catch(() => { toast({ tone: 'danger', title: t('notifications.deleteError') }) }),
+    })
   }
 
   const { data: unreadData } = useQuery({
@@ -237,17 +247,17 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <PageTitle
-          title={t('notifications.pageTitle')}
-          subtitle={t('notifications.pageSubtitle')}
-        />
-        {unreadCount > 0 && canUpdate && (
-          <Button variant="outline" size="sm" onClick={handleMarkAllRead}>
-            {t('notifications.markAllRead')}
-          </Button>
-        )}
-      </div>
+      <PageTitle
+        title={t('notifications.pageTitle')}
+        subtitle={t('notifications.pageSubtitle')}
+        actions={
+          unreadCount > 0 && canUpdate ? (
+            <Button variant="outline" size="sm" onClick={handleMarkAllRead}>
+              {t('notifications.markAllRead')}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {error && (
         <p role="alert" className="mb-4 text-sm text-danger">
@@ -375,6 +385,8 @@ export default function NotificationsPage() {
           }
         />
       </div>
+
+      <ConfirmDialog {...confirmState} onCancel={closeConfirm} />
     </>
   )
 }

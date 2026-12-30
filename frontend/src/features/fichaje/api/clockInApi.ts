@@ -1,4 +1,4 @@
-import { apiFetchJson, mapApiError } from '../../../api/http'
+import { ApiHttpError, apiFetchJson, mapApiError } from '../../../api/http'
 
 interface ClockInResponse {
   id: string
@@ -9,24 +9,30 @@ interface ClockInResponse {
 }
 
 /**
- * Registra la entrada del usuario con la hora de ahora: el backend la registra en Odoo con el
- * endpoint de maya_attendance (D21), que pone la hora.
- * `source` es el origen que se guarda como terminal del fichaje; sin él, el backend usa el del
- * dashboard ('dashboard').
+ * El backend explica, ya traducido, por qué no se ha fichado: si hay una entrada abierta, si Odoo no
+ * responde o si puede que sí esté registrado. Ese texto dice más que uno genérico por estado HTTP.
  */
-export async function postClockIn(
-  userId: string,
-  source?: string,
-): Promise<ClockInResponse> {
+function clockError(err: unknown): Error {
+  if (err instanceof ApiHttpError && [409, 422, 503].includes(err.status) && err.message) {
+    return new Error(err.message)
+  }
+  return mapApiError(err, 'dashboard.fichaje')
+}
+
+/**
+ * Registra la entrada del usuario con la hora de ahora: el backend la registra en Odoo con el
+ * endpoint de maya_attendance (D21), que pone la hora, y con el terminal del dashboard.
+ */
+export async function postClockIn(userId: string): Promise<ClockInResponse> {
   if (!userId) throw new Error('dashboard.fichaje.errorLoad')
 
   try {
     return await apiFetchJson<ClockInResponse>(
       `/dashboard/user/${encodeURIComponent(userId)}/attendances`,
-      { method: 'POST', body: source ? { source } : {} },
+      { method: 'POST', body: {} },
     )
   } catch (err) {
-    throw mapApiError(err, 'dashboard.fichaje')
+    throw clockError(err)
   }
 }
 
@@ -43,6 +49,6 @@ export async function postClockOut(userId: string): Promise<ClockInResponse> {
       { method: 'POST' },
     )
   } catch (err) {
-    throw mapApiError(err, 'dashboard.fichaje')
+    throw clockError(err)
   }
 }

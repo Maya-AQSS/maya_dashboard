@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Repositories\Eloquent;
 
-use App\DTOs\AlertAudienceDto;
 use App\DTOs\PanelAlertDto;
 use App\Models\PanelAlert;
 use App\Repositories\Contracts\AlertAudienceRepositoryInterface;
 use App\Repositories\Contracts\PanelAlertRepositoryInterface;
 use App\Support\Search\AccentSearch;
+use App\Support\SeverityOrder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -46,12 +46,18 @@ final class PanelAlertRepository implements PanelAlertRepositoryInterface
         $column = in_array($sortBy, $allowedSortColumns, true) ? $sortBy : 'visible_from';
         $direction = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
 
-        $query->orderBy($column, $direction);
+        if ($column === 'severity') {
+            SeverityOrder::apply($query, $column, $direction);
+        } else {
+            $query->orderBy($column, $direction);
+        }
         // Orden estable por fecha de ejecución y de finalización.
         if ($column !== 'visible_from') {
             $query->orderBy('visible_from', $direction);
         }
-        $query->orderBy('visible_until', $direction);
+        // `id` al final en todo listado paginado: con valores iguales, una fila podría salir en dos
+        // páginas y otra en ninguna.
+        $query->orderBy('visible_until', $direction)->orderBy('id', $direction);
 
         return $query->paginate($perPage);
     }
@@ -61,17 +67,15 @@ final class PanelAlertRepository implements PanelAlertRepositoryInterface
      */
     public function activeNow(int $limit, string $userId): Collection
     {
-        return PanelAlert::query()
+        $alerts = PanelAlert::query()->active();
+        $this->audience->constrainToUser($alerts, $userId);
+
+        return $alerts
             ->with('translations')
-            ->active()
             ->orderByDesc('visible_from')
-            ->limit($limit * 3)
-            ->get()
-            ->filter(function (PanelAlert $alert) use ($userId): bool {
-                return $this->audience->userMatchesAudience($userId, AlertAudienceDto::fromModel($alert));
-            })
-            ->take($limit)
-            ->values();
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
     }
 
     public function findOrFail(int $id): PanelAlert

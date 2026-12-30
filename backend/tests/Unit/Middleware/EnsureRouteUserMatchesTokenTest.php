@@ -16,9 +16,9 @@ it('passes through when route has no {user} parameter', function () {
     expect($response->getStatusCode())->toBe(200);
 });
 
-// ─── jwt_user absent (bypassed, e.g. tests) ──────────────────────────────────
+// ─── jwt_user absent ─────────────────────────────────────────────────────────
 
-it('passes through when jwt_user is null (middleware bypassed)', function () {
+it('rechaza la petición si no hay usuario autenticado con quien comparar', function () {
     $userId  = 'user-uuid-123';
     $request = Request::create('/api/v1/dashboard/user/' . $userId . '/applications');
 
@@ -26,12 +26,11 @@ it('passes through when jwt_user is null (middleware bypassed)', function () {
     $route->bind($request);
     $route->setParameter('user', $userId);
     $request->setRouteResolver(fn () => $route);
-    // jwt_user NOT set — simulates test bypass
 
     $middleware = new EnsureRouteUserMatchesToken;
     $response   = $middleware->handle($request, fn ($req) => response()->json(['ok' => true]));
 
-    expect($response->getStatusCode())->toBe(200);
+    expect($response->getStatusCode())->toBe(401);
 });
 
 // ─── matching user ────────────────────────────────────────────────────────────
@@ -84,4 +83,8 @@ it('aborts with 403 when authenticated user does not match the route user', func
 
     expect(fn () => $middleware->handle($request, fn ($req) => response()->json(['ok' => true])))
         ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+});
+
+it('un permiso no se da por bueno si no hay usuario autenticado', function () {
+    expect(App\Http\Requests\Api\Notifications\UpdateNotificationDefinitionRequest::create('/')->authorize())->toBeFalse();
 });

@@ -84,7 +84,7 @@ it('does not expose favorites of another user', function () {
 });
 
 it('rejects invalid application_id on store', function () {
-    $this->postJson("/api/v1/dashboard/user/{$this->user->id}/favorites", [
-        'application_id' => 99999,
-    ])->assertUnprocessable();
+    foreach ([null, 'abc', [1]] as $id) {
+        $this->postJson("/api/v1/dashboard/user/{$this->user->id}/favorites", ['application_id' => $id])->assertUnprocessable();
+    }
 });

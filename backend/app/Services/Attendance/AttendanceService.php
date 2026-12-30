@@ -18,7 +18,7 @@ final class AttendanceService implements AttendanceServiceInterface
     public function __construct(
         private readonly AttendanceRepositoryInterface $attendances,
         private readonly AttendanceWriterInterface $writer,
-        private readonly string $defaultTerminalId = 'dashboard',
+        private readonly string $terminalId = 'dashboard',
     ) {}
 
     /**
@@ -29,13 +29,13 @@ final class AttendanceService implements AttendanceServiceInterface
         return $this->attendances->findForUserOnDate($userId, $dateYmd);
     }
 
-    public function clockIn(string $userId, ?string $source = null): AttendanceDto
+    public function clockIn(string $userId): AttendanceDto
     {
-        return $this->writer->clockIn($userId, $source ?? $this->defaultTerminalId);
+        return $this->writer->clockIn($userId, $this->terminalId);
     }
 
     public function clockOut(string $userId): AttendanceDto
     {
-        return $this->writer->clockOut($userId, $this->defaultTerminalId);
+        return $this->writer->clockOut($userId, $this->terminalId);
     }
 }

@@ -115,6 +115,7 @@
       "carRegistrationFormat": "La matrícula debe tener 4 números y 3 letras (ej: 1234ABC)."
     },
     "employeeData": "Datos laborales",
+    "employeeUnavailable": "Tus datos de empleado no están disponibles ahora mismo. Inténtalo más tarde.",
     "positionType": "Tipo de plaza",
     "supervisor": "Responsable",
     "mentor": "Mentor/a",
@@ -416,6 +417,7 @@
       "textRequired": "El texto de la alerta es obligatorio.",
       "visibleFromRequired": "La fecha de inicio es obligatoria.",
       "visibleFromPast": "La fecha de inicio no puede ser anterior al momento actual.",
+      "durationRequired": "Una alerta que se repite necesita una duración o una fecha de fin.",
       "teamRequired": "Selecciona un equipo o departamento.",
       "studyTypeRequired": "Selecciona un tipo de estudio.",
       "studyRequired": "Selecciona un estudio.",

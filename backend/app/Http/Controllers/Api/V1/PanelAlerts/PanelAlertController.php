@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\PanelAlerts\ListPanelAlertsRequest;
 use App\Http\Requests\Api\PanelAlerts\StorePanelAlertRequest;
 use App\Http\Requests\Api\PanelAlerts\UpdatePanelAlertRequest;
+use App\Http\Resources\ActivePanelAlertResource;
 use App\Http\Resources\PanelAlertResource;
 use App\Services\Contracts\PanelAlertServiceInterface;
 use Illuminate\Http\JsonResponse;
@@ -43,7 +44,7 @@ class PanelAlertController extends Controller
         $userId = (string) $this->resolveKeycloakUser($request)->id;
 
         $alerts = array_map(
-            fn ($dto) => (new PanelAlertResource($dto))->resolve($request),
+            fn ($dto) => (new ActivePanelAlertResource($dto))->resolve($request),
             $this->panelAlerts->activeForWidget(20, $userId),
         );
 

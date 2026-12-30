@@ -14,12 +14,12 @@ use Maya\Http\Support\CommonMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
-        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    // Con `channels:` en withRouting habría otra /broadcasting/auth, fuera de la API y con sesión.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api/v1', 'middleware' => ['api', 'auth.keycloak']])
     ->withMiddleware(function (Middleware $middleware): void {
         // Config común Maya (CORS prepend + trustProxies) + aliases propios de dashboard.
         // trustProxies por defecto: TRUSTED_PROXIES (el pod CIDR, desde el ConfigMap de

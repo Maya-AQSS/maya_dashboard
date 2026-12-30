@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Alerts;
 
 use App\Services\Contracts\AlertAudienceValidatorInterface;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Maya\Profile\Dtos\AcademicContextDto;
 use Maya\Profile\Dtos\CourseModuleDto;
 use Maya\Profile\Dtos\StudyDto;
 use Maya\Profile\Services\Contracts\AcademicContextServiceInterface;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 final class AlertAudienceValidator implements AlertAudienceValidatorInterface
 {
@@ -35,13 +37,23 @@ final class AlertAudienceValidator implements AlertAudienceValidatorInterface
         $this->assertAcademicOwned($context, $audienceInput);
     }
 
+    /**
+     * Que Odoo no responda no es un error de quien crea la alerta: 503 y al log.
+     */
+    private function assertAvailable(AcademicContextDto $context, string $block, string $messageKey): void
+    {
+        if ($context->status[$block] === 'ok') {
+            return;
+        }
+
+        Log::error('Alert audience could not be checked: academic context unavailable', ['block' => $block]);
+
+        throw new ServiceUnavailableHttpException(message: __($messageKey));
+    }
+
     private function assertTeamOwned(AcademicContextDto $context, string $teamId): void
     {
-        if ($context->status['teams'] !== 'ok') {
-            throw ValidationException::withMessages([
-                'audience_team_id' => [__('validation.alert_audience.team_context_unavailable')],
-            ]);
-        }
+        $this->assertAvailable($context, 'teams', 'validation.alert_audience.team_context_unavailable');
 
         foreach ($context->teams as $team) {
             if ($team->id === $teamId) {
@@ -93,11 +105,7 @@ final class AlertAudienceValidator implements AlertAudienceValidatorInterface
 
     private function assertStudyTypeOwned(AcademicContextDto $context, string $studyTypeId): void
     {
-        if ($context->status['study_types'] !== 'ok') {
-            throw ValidationException::withMessages([
-                'audience_study_type_id' => [__('validation.alert_audience.academic_context_unavailable')],
-            ]);
-        }
+        $this->assertAvailable($context, 'study_types', 'validation.alert_audience.academic_context_unavailable');
 
         foreach ($context->studyTypes as $item) {
             if ($item->id === $studyTypeId) {
@@ -112,11 +120,7 @@ final class AlertAudienceValidator implements AlertAudienceValidatorInterface
 
     private function findStudy(AcademicContextDto $context, string $studyId): ?StudyDto
     {
-        if ($context->status['studies'] !== 'ok') {
-            throw ValidationException::withMessages([
-                'audience_study_id' => [__('validation.alert_audience.study_context_unavailable')],
-            ]);
-        }
+        $this->assertAvailable($context, 'studies', 'validation.alert_audience.study_context_unavailable');
 
         foreach ($context->studies as $study) {
             if ($study->id === $studyId) {
@@ -129,11 +133,7 @@ final class AlertAudienceValidator implements AlertAudienceValidatorInterface
 
     private function findModule(AcademicContextDto $context, string $moduleId): ?CourseModuleDto
     {
-        if ($context->status['modules'] !== 'ok') {
-            throw ValidationException::withMessages([
-                'audience_module_id' => [__('validation.alert_audience.module_context_unavailable')],
-            ]);
-        }
+        $this->assertAvailable($context, 'modules', 'validation.alert_audience.module_context_unavailable');
 
         foreach ($context->modules as $module) {
             if ($module->id === $moduleId) {

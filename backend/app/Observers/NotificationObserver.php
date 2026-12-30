@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Models\User;
+use App\Support\NotificationContent;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
+use Maya\Auth\Support\JwtSubject;
 
 /**
  * CRUD audit Observer para Notification (events.md Caso A). Las notificaciones
@@ -43,7 +44,7 @@ final class NotificationObserver extends BaseAuditObserver
      */
     private function buildContext(string $action, Model $model, array $new): array
     {
-        $params = is_array($model->params) ? $model->params : [];
+        $params = NotificationContent::readableParams(is_array($model->params) ? $model->params : []);
         $resolvedTitle = $this->resolveTitle($model, $params);
         $resolvedBody = $this->resolveBody($model, $params);
         $recipient = $this->resolveUser($model->recipient_id);
@@ -101,7 +102,8 @@ final class NotificationObserver extends BaseAuditObserver
             return null;
         }
 
-        $user = User::find($keycloakId);
+        // El nombre solo hace más legible la auditoría: si Odoo no responde, vale el identificador.
+        $user = rescue(static fn (): ?User => User::find($keycloakId));
 
         if ($user === null) {
             return $keycloakId;
@@ -122,8 +124,10 @@ final class NotificationObserver extends BaseAuditObserver
     private function buildDescription(string $action, Model $model, array $new, ?string $resolvedTitle, ?string $recipient): string
     {
         $label = $resolvedTitle ?? $model->type ?? trans('audit.notification.unknown', [], 'es');
-        $actor = $this->resolveUser((string) (Auth::id() ?? '')) ?? 'sistema';
         $to = $recipient ?? $model->recipient_id ?? '—';
+
+        // Solo las modificaciones dicen quién las hizo; las altas llegan de la cola, sin sesión.
+        $actor = ($action === 'updated' ? $this->resolveUser(JwtSubject::fromRequest(request())) : null) ?? 'sistema';
 
         return match (true) {
             $action === 'created' => trans('audit.notification.created', ['label' => $label, 'recipient' => $to], 'es'),

@@ -26,17 +26,6 @@ final class NotificationRuleService implements NotificationRuleServiceInterface
     /**
      * @return PaginatedDto<NotificationRuleDto>
      */
-    public function paginate(int $perPage, ?string $sourceApp, ?string $evaluatorKey): PaginatedDto
-    {
-        return PaginatedDto::fromPaginator(
-            $this->rules->paginate($perPage, $sourceApp, $evaluatorKey),
-            fn (NotificationRule $r): NotificationRuleDto => NotificationRuleDto::fromModel($r),
-        );
-    }
-
-    /**
-     * @return PaginatedDto<NotificationRuleDto>
-     */
     public function paginateWithFilters(int $page, int $perPage, ?string $sourceApp = null, ?string $severity = null, ?string $evaluatorKey = null, ?string $search = null, string $sortBy = 'name', string $sortDir = 'asc'): PaginatedDto
     {
         $paginated = $this->rules->paginateWithFilters($page, $perPage, $sourceApp, $severity, $evaluatorKey, $search, $sortBy, $sortDir);
@@ -77,7 +66,7 @@ final class NotificationRuleService implements NotificationRuleServiceInterface
         $attributes = $this->audience->attributesForUpdate(
             $updatedBy,
             $data,
-            AlertAudienceDto::fromModel($rule),
+            $rule->audience ?? AlertAudienceDto::allRecipients(),
         );
 
         return NotificationRuleDto::fromModel($this->rules->update($rule, $attributes));

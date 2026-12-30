@@ -6,12 +6,14 @@ import { useDebounce } from '../../../hooks/useDebounce'
 import {
   Badge,
   Button,
+  ConfirmDialog,
   DataTable,
   FilterField,
   Pagination,
   Select,
   TextInput,
   useTablePreferences,
+  useConfirm,
   useToast,
   type ColumnDef,
 } from '@ceedcv-maya/shared-ui-react'
@@ -31,12 +33,16 @@ const SOURCE_APP_OPTIONS = [
 ] as const
 
 type Props = {
-  canManage: boolean
+  canUpdate: boolean
+  canDelete: boolean
+  /** «Probar» envía una muestra del tipo de aviso: es cosa del catálogo, no de la regla. */
+  canTest: boolean
 }
 
-export function ScheduledRulesTab({ canManage }: Props) {
+export function ScheduledRulesTab({ canUpdate, canDelete, canTest }: Props) {
   const { t } = useLocale()
   const { show: toast } = useToast()
+  const { confirmState, confirm, closeConfirm } = useConfirm()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -145,52 +151,66 @@ export function ScheduledRulesTab({ canManage }: Props) {
       },
     ]
 
-    if (canManage) {
+    if (canUpdate || canDelete || canTest) {
       cols.push({
         id: 'actions',
         header: '',
         cell: (r) => (
           <div className="flex gap-1">
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation()
-                fireNotificationSample(r.evaluator_key)
-                  .then(() => toast({ tone: 'success', title: t('notifications.testSent') }))
-                  .catch(() => toast({ tone: 'danger', title: t('notifications.testError') }))
-              }}
-            >
-              {t('actions.test')}
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={(e) => { e.stopPropagation(); navigate(`/panel-alerts/reglas/${r.id}`, { state: { record: r, ...buildBackState(location) } }) }}
-            >
-              {t('actions.edit')}
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleUpdate(r.id, { enabled: !r.enabled })
-              }}
-            >
-              {r.enabled ? t('systemNotifications.disable') : t('systemNotifications.enable')}
-            </Button>
-            <Button
-              variant="danger"
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation()
-                if (!window.confirm(t('scheduledRules.confirmDelete'))) return
-                handleDelete(r.id)
-              }}
-            >
-              {t('actions.delete')}
-            </Button>
+            {canTest && (
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  fireNotificationSample(r.evaluator_key)
+                    .then(() => toast({ tone: 'success', title: t('notifications.testSent') }))
+                    .catch(() => toast({ tone: 'danger', title: t('notifications.testError') }))
+                }}
+              >
+                {t('actions.test')}
+              </Button>
+            )}
+            {canUpdate && (
+              <>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={(e) => { e.stopPropagation(); navigate(`/panel-alerts/reglas/${r.id}`, { state: { record: r, ...buildBackState(location) } }) }}
+                >
+                  {t('actions.edit')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleUpdate(r.id, { enabled: !r.enabled })
+                  }}
+                >
+                  {r.enabled ? t('systemNotifications.disable') : t('systemNotifications.enable')}
+                </Button>
+              </>
+            )}
+            {canDelete && (
+              <Button
+                variant="danger"
+                size="xs"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  confirm({
+                    title: t('actions.delete'),
+                    description: t('scheduledRules.confirmDelete'),
+                    confirmLabel: t('actions.delete'),
+                    cancelLabel: t('actions.cancel'),
+                    variant: 'danger',
+                    onConfirm: () => handleDelete(r.id),
+                  })
+                }}
+              >
+                {t('actions.delete')}
+              </Button>
+            )}
           </div>
         ),
         width: '300px',
@@ -200,7 +220,7 @@ export function ScheduledRulesTab({ canManage }: Props) {
 
     return cols
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManage, t, navigate, toast])
+  }, [canUpdate, canDelete, canTest, confirm, t, navigate, toast])
 
   return (
     <div className="space-y-4">
@@ -246,6 +266,8 @@ export function ScheduledRulesTab({ canManage }: Props) {
       />
 
       <Pagination currentPage={safeCurrentPage} totalPages={totalPages} onChange={table.onPageChange} />
+
+      <ConfirmDialog {...confirmState} onCancel={closeConfirm} />
     </div>
   )
 }

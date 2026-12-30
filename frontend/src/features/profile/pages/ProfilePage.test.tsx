@@ -25,6 +25,9 @@ vi.mock('../api/profileApi', () => ({
   updateProfile: vi.fn(),
 }))
 
+const applyChangesMock = vi.fn()
+const employeeState = vi.hoisted(() => ({ data: null as Record<string, string | null> | null, unavailable: false }))
+
 const hasPermissionMock = vi.fn((_slug: string) => true)
 
 vi.mock('../../user-profile', () => ({
@@ -133,7 +136,11 @@ vi.mock('../api/academicContextApi', () => ({
 }))
 
 vi.mock('../api/employeeApi', () => ({
-  useMyEmployeeData: () => ({ data: undefined }),
+  useMyEmployeeData: () => ({
+    data: employeeState.data,
+    unavailable: employeeState.unavailable,
+    applyChanges: applyChangesMock,
+  }),
 }))
 
 vi.mock('@ceedcv-maya/shared-profile-react', () => ({
@@ -193,6 +200,8 @@ describe('ProfilePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     hasPermissionMock.mockImplementation(() => true)
+    employeeState.data = null
+    employeeState.unavailable = false
     setupMocks()
   })
 
@@ -360,6 +369,44 @@ describe('ProfilePage', () => {
         fireEvent.click(screen.getByText('profile.save'))
       })
       expect(mockUpdateProfile).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('datos de empleado', () => {
+    beforeEach(() => {
+      employeeState.data = { personal_email: 'juan@casa.example', iban: 'ES00', car_registration_number_1: '1234ABC' }
+    })
+
+    it('los muestra y rellena con ellos el formulario', () => {
+      render(<ProfilePage />)
+      expect(screen.getByText('juan@casa.example')).toBeTruthy()
+      expect(screen.getByText('1234ABC')).toBeTruthy()
+      fireEvent.click(screen.getByText('profile.edit'))
+      expect(screen.getByTestId('input-employee-iban')).toHaveProperty('value', 'ES00')
+    })
+
+    it('avisa si Odoo no los da, en vez de darlos por vacíos', () => {
+      const { unmount } = render(<ProfilePage />)
+      expect(screen.queryByText('profile.employeeUnavailable')).toBeNull()
+      unmount()
+
+      employeeState.unavailable = true
+      render(<ProfilePage />)
+      expect(screen.getByText('profile.employeeUnavailable')).toBeTruthy()
+    })
+
+    it('al guardar envía solo el campo cambiado', async () => {
+      mockUpdateProfile.mockResolvedValueOnce({ iban: 'ES11' })
+      render(<ProfilePage />)
+      fireEvent.click(screen.getByText('profile.edit'))
+      await act(async () => {
+        fireEvent.change(screen.getByTestId('input-employee-iban'), { target: { value: 'ES11' } })
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByText('profile.save'))
+      })
+      expect(mockUpdateProfile).toHaveBeenCalledWith({ iban: 'ES11' })
+      expect(applyChangesMock).toHaveBeenCalledWith({ iban: 'ES11' })
     })
   })
 

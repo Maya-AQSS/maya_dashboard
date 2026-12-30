@@ -32,8 +32,8 @@ class NotificationDefinitionController extends Controller
         $sourceApp = $request->validated('source_app') ?: null;
         $defaultSeverity = $request->validated('default_severity') ?: null;
         $search = $request->validated('search') ?: null;
-        $sortBy = $request->validated('sort_by', 'label');
-        $sortDir = $request->validated('sort_dir', 'asc');
+        $sortBy = $request->validated('sort_by') ?? 'label';
+        $sortDir = $request->validated('sort_dir') ?? 'asc';
 
         $paginated = $this->definitions->paginate(
             $page,

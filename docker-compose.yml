@@ -30,8 +30,9 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-maya-dashboard}
       RABBITMQ_HOST: ${RABBITMQ_HOST:-maya_rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USER: ${RABBITMQ_USER:-admin}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-admin}
+      # Sin valor por defecto: sin el usuario propio del servicio, la app no arranca.
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       MAYA_MESSAGING_APP: maya-dashboard
       LOG_STACK: "daily,rabbit"
@@ -95,8 +96,8 @@ services:
       REDIS_PORT: 6379
       RABBITMQ_HOST: ${RABBITMQ_HOST:-maya_rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USER: ${RABBITMQ_USER:-admin}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-admin}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       MAYA_MESSAGING_APP: maya-dashboard
       LOG_MGMT_DB_HOST: ${LOG_MGMT_DB_HOST:-maya_infra_postgres}
@@ -106,7 +107,6 @@ services:
       QUEUE_CONNECTION: database
       WORKER_LABEL: "[worker]"
       WORKER_WAIT_MIGRATION: create_notifications_table
-      WORKER_PATCH_CONSUMER: "1"
       WORKER_CONSUMERS: "notifications:consume"
       LOG_STACK: "daily"
     entrypoint: ["/maya_infra/scripts/worker-entrypoint.sh"]
@@ -142,8 +142,8 @@ services:
       REDIS_PORT: 6379
       RABBITMQ_HOST: ${RABBITMQ_HOST:-maya_rabbitmq}
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
-      RABBITMQ_USER: ${RABBITMQ_USER:-admin}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-admin}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       MAYA_MESSAGING_APP: maya-dashboard
       LOG_STACK: "daily,rabbit"
       LOG_RABBIT_LEVEL: warning
@@ -160,7 +160,7 @@ services:
           echo "[scheduler] waiting for vendor (backend composer install)..."
           while [ ! -f vendor/autoload.php ]; do sleep 3; done
         fi
-        until php artisan migrate:status --no-interaction 2>/dev/null | grep -q "create_alert_rules_table"; do
+        until php artisan migrate:status --pending=1 --no-interaction >/dev/null 2>&1; do
           echo "[scheduler] waiting for migrations..."
           sleep 3
         done

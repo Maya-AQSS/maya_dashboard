@@ -14,12 +14,13 @@ const LOCALES = {
 
 const DEFAULT_VIEWS: readonly View[] = ['month', 'week', 'day', 'agenda']
 
+/** Fondos con texto blanco: todos dan al menos 4,5:1. */
 const TONE_BG: Record<NonNullable<CalendarEvent['tone']>, string> = {
-  primary: '#7c3aed',
-  success: '#16a34a',
-  warning: '#d97706',
-  danger: '#dc2626',
-  info: '#0ea5e9',
+  primary: '#002FA7',
+  success: '#047857',
+  warning: '#B45309',
+  danger: '#DC2626',
+  info: '#0369A1',
 }
 
 export interface CalendarEvent {

@@ -69,8 +69,9 @@ export default function PanelAlertFormPage() {
         toast({ tone: 'success', title: t('panelAlerts.updateSuccess') })
       }
       goBack({ replace: true })
-    } catch {
-      toast({ tone: 'danger', title: t('panelAlerts.createError') })
+    } catch (err) {
+      toast({ tone: 'danger', title: t('panelAlerts.errorSave') })
+      throw err // el formulario muestra el motivo que da la API
     } finally {
       setLoading(false)
     }
@@ -92,7 +93,7 @@ export default function PanelAlertFormPage() {
   }
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
+    <div>
       <PageTitle
         title={isCreate ? t('panelAlerts.newAlert') : t('panelAlerts.editAlert')}
         onBack={() => goBack()}

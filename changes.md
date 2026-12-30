@@ -152,3 +152,53 @@ NO se registran aquí salvo nota explícita.
 - **Por qué**: eliminar dos funciones casi idénticas con shapes de retorno divergentes contra el mismo endpoint.
 - **Endpoint(s)/pantalla(s) afectados**: `GET /dashboard/user/{id}/applications` — widget de aplicaciones (favoritos, sin filtros) y página de listado (server-side con filtros). URL emitida idéntica en ambos casos.
 - **Impacto en cliente**: ninguno funcional; la forma de respuesta del módulo se homogeneiza a `{ data, meta }`.
+
+## [2026-12] Correcciones de alertas, avisos, perfil y fichajes
+
+- **Fecha**: 2026-12-28
+- **Severidad**: HIGH
+- **Qué cambia para quien llama a la API**:
+  - `POST|PUT /panel-alerts` y `/notification-rules`: un cron que no se entiende o que no se cumple
+    nunca da 422. Una alerta que se repite necesita `duration_minutes` o `visible_until`. Elegir un
+    grupo sin `notify_all` acota la audiencia; antes iba a todos. Si no se puede consultar el contexto
+    académico, 503 (antes, 422). `params: null` en una regla da 422 (antes, 500), y cada condición
+    necesita un valor que sirva a su operador.
+  - `PUT /panel-alerts/{id}`: se puede reenviar la fecha de inicio de una alerta ya empezada; `text`
+    suelto conserva los demás idiomas; guardar sin cambios no vuelve a avisar.
+  - `POST /notifications/fire-sample`: pide `dashboard.panel_alerts.update` y un tipo del catálogo.
+  - `GET /notifications?scope=dashboard`: devuelve los avisos comunes a quien tiene
+    `dashboard.panel_alerts.index`.
+  - `GET /me`: añade `employee_status` (`ok | unavailable`).
+  - `PATCH /me/employee`: el IBAN se valida por país y dígitos de control; vaciar un campo lo vacía.
+  - `POST .../attendances`: ignora `source`; código `unconfirmed` (503) si Odoo registra el fichaje
+    pero su respuesta no se entiende.
+  - `POST .../favorites`: 404 si la aplicación no está activa o el usuario no la puede ver.
+  - `PUT .../dashboard-layout`: admite un panel vacío, con 50 widgets como mucho.
+  - `GET /health/ready`: 503 si Redis no responde.
+- **Auditoría**: fechas en ISO 8601 y JSON decodificado en los dos lados de cada cambio; `notified` y
+  `renotified` llevan `attempted_count` en vez de `recipient_count`; eventos nuevos para tipos de
+  aviso, reglas, favoritos, datos de empleado (solo qué campo) y «marcar todas como leídas».
+- **Base de datos**: columna nueva `panel_alerts.schedule_changed_at`.
+
+## [2026-12] Seguridad de alertas, avisos, reglas y fichajes
+
+- **Fecha**: 2026-12-28
+- **Severidad**: HIGH
+- **Qué cambia para quien llama a la API**:
+  - `/notification-rules`: pide `dashboard.panel_alert_rules.*` en vez de `dashboard.panel_alerts.*`.
+    `conditions` y `params.recipient_column` solo admiten las tablas, campos y columnas de
+    `NotificationConditionCatalog`, los que ofrece el formulario; `params.max_rows`, de 1 a 1000. Fuera
+    de eso, 422.
+  - `GET /panel-alerts/active`: solo `id`, `text`, `default_locale`, `translations`, `severity`,
+    `action_label`, `action_url`, `visible_from` y `visible_until`.
+  - `POST|PUT /panel-alerts`: 5000 caracteres por idioma, 10 idiomas y enlace `http` o `https`.
+  - `POST .../favorites`: 404 también si la aplicación no existe (antes, 422).
+  - `GET .../attendances` y `.../bookings`: 422 con una fecha anterior a 1900.
+  - `POST .../attendances` y `.../check-out`: `unconfirmed` en vez de `unavailable` si Odoo no contesta a
+    tiempo, corta la conexión o da un 5xx.
+- **Mensajes de `notifications.ingest`**: un tipo del catálogo solo lo envía su aplicación (`dms` vale por
+  `maya-dms`); un enlace que no es una ruta ni `http(s)` se quita; un `message_id` ya recibido no cambia el
+  aviso; con destinatario, el aviso solo se emite por su canal, sea cual sea `scope`.
+- **Reverb**: nadie más que el servidor emite; 60 mensajes por minuto y conexión, y cada conexión dura como
+  mucho 15 minutos (`REVERB_MAX_CONNECTION_SECONDS`).
+- **Auditoría**: el autor sale del token, y cada cambio lleva dirección y navegador.

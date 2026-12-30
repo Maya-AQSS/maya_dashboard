@@ -26,7 +26,7 @@ class ListBookingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'from' => ['required', 'date_format:Y-m-d'],
+            'from' => ['required', 'date_format:Y-m-d', 'after:1900-01-01'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
             'view' => ['nullable', 'string', 'in:month,week,day,agenda'],
         ];

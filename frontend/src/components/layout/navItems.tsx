@@ -18,7 +18,8 @@ export function useNavItems(): NavItem[] {
   const { t } = useTranslation('common')
   const { hasPermission } = useUserProfile()
   const canViewNotifications = hasPermission(DASHBOARD_PERMISSIONS.notificationsIndex)
-  const canViewPanelAlerts = hasPermission(DASHBOARD_PERMISSIONS.panelAlertsIndex)
+  const canViewPanelAlerts =
+    hasPermission(DASHBOARD_PERMISSIONS.panelAlertsIndex) || hasPermission(DASHBOARD_PERMISSIONS.panelAlertRulesIndex)
 
   return useMemo<NavItem[]>(
     () => {

@@ -1,5 +1,6 @@
 <?php
 
+use App\DTOs\AlertAudienceDto;
 use App\Models\PanelAlert;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,6 +13,7 @@ use Maya\Messaging\Publishers\NotificationPublisher;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $this->freezeTime();
     config(['cache.default' => 'array']);
     $this->withoutMiddleware([
         \Maya\Auth\Middleware\JwtMiddleware::class,
@@ -51,6 +53,7 @@ function makePanelAlert(array $overrides = []): PanelAlert
         'visible_until' => now()->addDay(),
         'source' => 'manual',
         'created_by' => (string) Str::uuid(),
+        'audience' => AlertAudienceDto::allRecipients(),
     ], $overrides));
 }
 
@@ -138,7 +141,6 @@ it('dispatches notification publish and audit events when a panel alert is store
     $auditPublisher->shouldReceive('publish')->twice();
     $this->app->instance(AuditPublisher::class, $auditPublisher);
 
-    $this->app->forgetInstance(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class);
 
     $payload = [
         'text' => 'Aviso importante para todo el centro',
@@ -173,6 +175,15 @@ it('rejects store when required fields are missing', function () {
     expect($response->json('errors.visible_from'))->not->toBeNull();
 });
 
+it('admite publicar «ahora» aunque el reloj avance mientras llega la petición', function () {
+    $alert = fn (Carbon\CarbonInterface $from): array => ['text' => 'Ahora', 'severity' => 'low', 'visible_from' => $from->toIso8601String()];
+
+    $this->postJson('/api/v1/panel-alerts', $alert(now()->subSeconds(30)))->assertCreated();
+    $this->postJson('/api/v1/panel-alerts', $alert(now()->subMinutes(2)))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor('visible_from');
+});
+
 it('rejects store with invalid severity', function () {
     $response = $this->postJson('/api/v1/panel-alerts', [
         'text' => 'Test',
@@ -201,15 +212,15 @@ it('rejects store when visible_until is before visible_from', function () {
 it('updates a panel alert with valid data and re-notifies recipients', function () {
     $alert = makePanelAlert(['severity' => 'low', 'text' => 'Original text', 'created_by' => $this->userId]);
 
-    // Edit now both audits ('updated') and re-notifies ('renotified') — fix B1.
+    // Edit both audits ('updated') and re-notifies ('renotified') — fix B1.
     $auditPublisher = Mockery::mock(AuditPublisher::class);
     $auditPublisher->shouldReceive('publish')->withArgs(fn (...$args): bool => $args[3] === 'updated')->once();
     $auditPublisher->shouldReceive('publish')->withArgs(fn (...$args): bool => $args[3] === 'renotified')->once();
     $this->app->instance(AuditPublisher::class, $auditPublisher);
 
-    $notify = Mockery::mock(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class);
-    $notify->shouldReceive('notifyUsersOfNewAlert')->once()->andReturn(1);
-    $this->app->instance(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class, $notify);
+    $notificationPublisher = Mockery::mock(NotificationPublisher::class);
+    $notificationPublisher->shouldReceive('send')->once();
+    $this->app->instance(NotificationPublisher::class, $notificationPublisher);
 
     $response = $this->putJson("/api/v1/panel-alerts/{$alert->id}", [
         'text' => 'Updated text',
@@ -240,7 +251,6 @@ it('deletes a panel alert and returns 204', function () {
     $auditPublisher = Mockery::mock(AuditPublisher::class);
     $auditPublisher->shouldReceive('publish')->once()->withArgs(fn (...$args): bool => $args[3] === 'deleted');
     $this->app->instance(AuditPublisher::class, $auditPublisher);
-    $this->app->forgetInstance(\App\Services\Contracts\PanelAlertNotificationServiceInterface::class);
 
     $response = $this->deleteJson("/api/v1/panel-alerts/{$alert->id}");
 

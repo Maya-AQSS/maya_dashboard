@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Concerns;
 
+use App\Services\Alerts\AlertAudienceService;
+
 trait ValidatesAlertAudience
 {
     /**
@@ -38,10 +40,13 @@ trait ValidatesAlertAudience
         ];
     }
 
+    /**
+     * Sin `notify_all`, la alerta va a todos solo si tampoco se ha elegido ningún grupo.
+     */
     protected function prepareAlertAudienceDefaults(): void
     {
         if (! $this->has('notify_all')) {
-            $this->merge(['notify_all' => true]);
+            $this->merge(['notify_all' => ! $this->anyFilled(array_diff(AlertAudienceService::INPUT_KEYS, ['notify_all']))]);
         }
     }
 }

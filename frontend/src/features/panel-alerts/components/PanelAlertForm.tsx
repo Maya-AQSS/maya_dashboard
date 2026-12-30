@@ -52,6 +52,15 @@ function nonEmpty(map: LocaleMap): LocaleMap {
   return out
 }
 
+/**
+ * Instante de un campo de fecha. Si no se ha tocado, el original: el campo solo llega al minuto y
+ * reenviarlo recortado parecería un cambio de fecha.
+ */
+function instantFrom(local: string, original: string | null | undefined): string | null {
+  if (original && local === toDatetimeLocalValue(original)) return original
+  return datetimeLocalToIso(local)
+}
+
 export function PanelAlertForm({ initial, onSubmit, onCancel, loading }: Props) {
   const { t } = useLocale()
   const { isDark } = useDarkMode()
@@ -104,6 +113,9 @@ export function PanelAlertForm({ initial, onSubmit, onCancel, loading }: Props) 
     }
   }, [langCodes, activeLang, defaultLocale])
 
+  // Una alerta ya empezada se edita sin mover su inicio, que está en el pasado.
+  const keepsStart = !!initial && visibleFrom === toDatetimeLocalValue(initial.visible_from)
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -113,7 +125,11 @@ export function PanelAlertForm({ initial, onSubmit, onCancel, loading }: Props) 
       return
     }
     if (!visibleFrom) { setError(t('panelAlerts.validation.visibleFromRequired')); return }
-    if (new Date(visibleFrom) < new Date()) { setError(t('panelAlerts.validation.visibleFromPast')); return }
+    if (!keepsStart && new Date(visibleFrom) < new Date()) { setError(t('panelAlerts.validation.visibleFromPast')); return }
+    if (scheduleCron.trim() && !durationMinutes.trim() && !visibleUntil) {
+      setError(t('panelAlerts.validation.durationRequired'))
+      return
+    }
     const audienceError = validateAudienceForm(audience, {
       teamRequired: t('panelAlerts.validation.teamRequired'),
       studyTypeRequired: t('panelAlerts.validation.studyTypeRequired'),
@@ -122,18 +138,17 @@ export function PanelAlertForm({ initial, onSubmit, onCancel, loading }: Props) 
     })
     if (audienceError) { setError(audienceError); return }
 
-    const labels = nonEmpty(labelByLocale)
     try {
       await onSubmit({
         default_locale: defaultLocale,
         translations: {
           text: nonEmpty(textByLocale),
-          ...(Object.keys(labels).length > 0 ? { action_label: labels } : {}),
+          action_label: nonEmpty(labelByLocale),
         },
         severity,
         action_url: actionUrl.trim() || null,
-        visible_from: datetimeLocalToIso(visibleFrom)!,
-        visible_until: visibleUntil ? datetimeLocalToIso(visibleUntil) : null,
+        visible_from: instantFrom(visibleFrom, initial?.visible_from)!,
+        visible_until: instantFrom(visibleUntil, initial?.visible_until),
         schedule_cron: scheduleCron.trim() || null,
         duration_minutes: durationMinutes.trim() ? Number(durationMinutes) : null,
         ...buildAudiencePayload(audience),
@@ -235,7 +250,7 @@ export function PanelAlertForm({ initial, onSubmit, onCancel, loading }: Props) 
             type="datetime-local"
             value={visibleFrom}
             onChange={(e) => setVisibleFrom(e.target.value)}
-            min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
+            min={keepsStart ? undefined : toDatetimeLocalValue(new Date().toISOString())}
             required
           />
         </div>

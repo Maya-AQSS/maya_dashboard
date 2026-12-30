@@ -18,6 +18,13 @@ interface NotificationRepositoryInterface
     public function paginateForRecipient(string $recipientId, NotificationFilterDto $filter): LengthAwarePaginator;
 
     /**
+     * Avisos comunes del panel (scope=dashboard): sin destinatario, los mismos para todos.
+     *
+     * @return LengthAwarePaginator<Notification>
+     */
+    public function paginateShared(NotificationFilterDto $filter): LengthAwarePaginator;
+
+    /**
      * Localiza una notificación del destinatario o lanza 404.
      */
     public function findForRecipientOrFail(string $recipientId, int $notificationId): Notification;
@@ -42,12 +49,12 @@ interface NotificationRepositoryInterface
     public function delete(Notification $notification): void;
 
     /**
-     * Idempotent ingest by AMQP message id. Returns the persisted (or
-     * existing) notification row.
+     * Idempotent ingest by AMQP message id. A notification that already exists is
+     * returned untouched: only the first message with that id counts.
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function upsertByMessageId(string $messageId, array $attributes): Notification;
+    public function createOnceByMessageId(string $messageId, array $attributes): Notification;
 
     /**
      * @return bool true if the user exists in the federated users table.
