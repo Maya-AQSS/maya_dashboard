@@ -57,7 +57,7 @@ export default function NotificationDetailPage() {
   const { goBack } = useBackNavigation({ fallback: '/notifications' })
   const { t, dateLocale } = useLocale()
   const resolveText = useNotificationText()
-  const { toast } = useToast()
+  const { show: toast } = useToast()
   const queryClient = useQueryClient()
   const { hasPermission } = useUserProfile()
 

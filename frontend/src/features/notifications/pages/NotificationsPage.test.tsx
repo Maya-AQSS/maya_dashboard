@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+const { showToast } = vi.hoisted(() => ({ showToast: vi.fn() }))
+
 vi.mock('@ceedcv-maya/shared-i18n-react', () => ({
   useLocale: () => ({ t: (k: string) => k, locale: 'es', setLocale: vi.fn() }),
   useNotificationText: () => (input: { key?: string; fallback?: string }) =>
@@ -47,7 +49,7 @@ vi.mock('@ceedcv-maya/shared-ui-react', async (importOriginal) => ({
     pageSize: 25,
     setPageSize: vi.fn(),
   }),
-  useToast: () => ({ toast: vi.fn() }),
+  useToast: () => ({ show: showToast }),
 }))
 
 vi.mock('../../user-profile', () => ({
@@ -132,6 +134,7 @@ describe('NotificationsPage', () => {
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'actions.delete' }))
       await waitFor(() => expect(onDelete).toHaveBeenCalledWith(7))
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(showToast).toHaveBeenCalledWith({ tone: 'success', title: 'notifications.deleteSuccess' })
     })
   })
 
