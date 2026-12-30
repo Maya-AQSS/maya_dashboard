@@ -112,6 +112,10 @@ return [
             'title' => 'Documentos pendientes de validar',
             'body' => 'Tienes :count documentos pendientes de validar.',
         ],
+        'generic_condition' => [
+            'title' => 'Regla de aviso',
+            'body' => 'La regla ha encontrado :count coincidencias en DocuCEED.',
+        ],
     ],
     'logs' => [
         'error_spike' => [
