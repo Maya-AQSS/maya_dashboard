@@ -45,7 +45,7 @@ export default function NotificationsPage() {
   const resolveText = useNotificationText()
   const navigate = useNavigate()
   const location = useLocation()
-  const { toast } = useToast()
+  const { show: toast } = useToast()
   const { confirmState, confirm, closeConfirm } = useConfirm()
   const { hasPermission } = useUserProfile()
 
