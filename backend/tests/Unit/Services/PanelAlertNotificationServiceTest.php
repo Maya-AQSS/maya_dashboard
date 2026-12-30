@@ -1,160 +1,76 @@
 <?php
 
-use App\DTOs\PanelAlertDto;
-use App\Models\PanelAlert;
-use App\Repositories\Contracts\AlertAudienceRepositoryInterface;
-use App\Repositories\Contracts\PanelAlertRepositoryInterface;
-use App\Services\PanelAlerts\PanelAlertNotificationService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
-use Maya\Messaging\Publishers\LogPublisher;
-use Maya\Messaging\Publishers\NotificationPublisher;
-use Maya\Messaging\Publishers\ResilientLogPublisher;
+declare(strict_types=1);
 
-uses(RefreshDatabase::class);
+use App\Services\Contracts\PanelAlertNotificationServiceInterface;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Maya\Messaging\Publishers\NotificationPublisher;
+use Tests\Concerns\ActsAsDashboardUser;
+
+uses(RefreshDatabase::class, ActsAsDashboardUser::class);
 
 beforeEach(function () {
-    config(['messaging.app' => 'maya-dashboard']);
+    $this->signIn();
+    $this->notify = fn (int $alertId) => app(PanelAlertNotificationServiceInterface::class)->notifyAfterCommit($alertId, 'notified');
 });
 
-it('notifies every active user when a panel alert is created', function () {
-    $userA = (string) Str::uuid();
-    $userB = (string) Str::uuid();
+it('notifies every active user and audits how many it tried', function () {
+    $other = $this->createUser();
+    $this->createUser(active: false);
+    $alert = $this->createAlert(['severity' => 'high']);
 
-    $alert = PanelAlert::forceCreate([
-        'text' => 'Mantenimiento programado',
-        'severity' => 'high',
-        'visible_from' => now(),
-        'source' => 'manual',
-        'created_by' => $userA,
-    ]);
+    ($this->notify)($alert->id);
 
-    $notificationPublisher = Mockery::mock(NotificationPublisher::class);
-    $notificationPublisher->shouldReceive('send')->twice();
-
-    $audience = Mockery::mock(AlertAudienceRepositoryInterface::class);
-    $audience->shouldReceive('cursorRecipientIdsForAudience')->once()->andReturn(
-        (function () use ($userA, $userB) {
-            yield $userA;
-            yield $userB;
-        })(),
-    );
-
-    $alerts = Mockery::mock(PanelAlertRepositoryInterface::class);
-    $alerts->shouldReceive('findDtoOrFail')->once()->with($alert->id)->andReturn(PanelAlertDto::fromModel($alert));
-
-    $service = new PanelAlertNotificationService(
-        $notificationPublisher,
-        new ResilientLogPublisher(Mockery::mock(LogPublisher::class)->shouldIgnoreMissing()),
-        $audience,
-        $alerts,
-    );
-
-    expect($service->notifyUsersOfNewAlert($alert->id))->toBe(2);
+    expect(array_column($this->sentNotifications, 'recipientId'))->toEqualCanonicalizing([$this->userId, $other])
+        ->and($this->audits)->toHaveCount(1)
+        ->and($this->audits[0]['action'])->toBe('notified')
+        ->and($this->audits[0]['entityId'])->toBe((string) $alert->id)
+        ->and($this->audits[0]['newValue'])->toBe([
+            'type' => 'panel_alert.manual', 'attempted_count' => 2, 'severity' => 'high', 'source' => 'manual',
+        ]);
 });
 
 it('uses panel_alert.scheduled type for scheduled-sourced alerts', function () {
-    $userId = (string) Str::uuid();
+    $alert = $this->createAlert(['source' => 'scheduled', 'severity' => 'medium']);
 
-    $alert = PanelAlert::forceCreate([
-        'text' => 'Umbral superado',
-        'severity' => 'medium',
-        'visible_from' => now(),
-        'source' => 'scheduled',
-        'created_by' => $userId,
-    ]);
+    ($this->notify)($alert->id);
 
-    $notificationPublisher = Mockery::mock(NotificationPublisher::class);
-    $notificationPublisher->shouldReceive('send')
-        ->once()
-        ->withArgs(fn (
-            string $type,
-            ?string $recipientId,
-            string $title,
-            string $body,
-            array $channels,
-            array $metadata,
-            ?string $app,
-            ?string $createdAt,
-            bool $isCritical,
-            string $scope,
-        ): bool => $type === 'panel_alert.scheduled'
-            && $isCritical === false
-            && $recipientId === $userId);
-
-    $audience = Mockery::mock(AlertAudienceRepositoryInterface::class);
-    $audience->shouldReceive('cursorRecipientIdsForAudience')->once()->andReturn(
-        (function () use ($userId) {
-            yield $userId;
-        })(),
-    );
-
-    $alerts = Mockery::mock(PanelAlertRepositoryInterface::class);
-    $alerts->shouldReceive('findDtoOrFail')->once()->with($alert->id)->andReturn(PanelAlertDto::fromModel($alert));
-
-    $service = new PanelAlertNotificationService(
-        $notificationPublisher,
-        new ResilientLogPublisher(Mockery::mock(LogPublisher::class)->shouldIgnoreMissing()),
-        $audience,
-        $alerts,
-    );
-
-    expect($service->notifyUsersOfNewAlert($alert->id))->toBe(1);
+    expect($this->sentNotifications)->toHaveCount(1)
+        ->and($this->sentNotifications[0])->toMatchArray([
+            'type' => 'panel_alert.scheduled', 'recipientId' => $this->userId, 'isCritical' => false, 'scope' => 'user',
+        ]);
 });
 
-it('publishes structured log to maya.logs when notification publish fails for a user', function () {
-    $userId = (string) Str::uuid();
+it('publishes structured log to maya.logs when notification publish fails for a user and goes on with the rest', function () {
+    $this->createUser();
+    $alert = $this->createAlert();
+    $publisher = Mockery::mock(NotificationPublisher::class);
+    $publisher->shouldReceive('send')->twice()->andThrow(new RuntimeException('AMQP unavailable'));
+    $this->app->instance(NotificationPublisher::class, $publisher);
 
-    $alert = PanelAlert::forceCreate([
-        'text' => 'Alerta con fallo parcial',
-        'severity' => 'low',
-        'visible_from' => now(),
-        'source' => 'manual',
-        'created_by' => $userId,
-    ]);
+    ($this->notify)($alert->id);
 
-    $notificationPublisher = Mockery::mock(NotificationPublisher::class);
-    $notificationPublisher->shouldReceive('send')
-        ->once()
-        ->andThrow(new RuntimeException('AMQP unavailable'));
+    expect($this->publishedLogs)->toHaveCount(2)
+        ->and($this->publishedLogs[0])->toMatchArray([
+            'severity' => 'medium', 'message' => 'AMQP unavailable', 'errorCode' => 'LAR-DASH-001', 'app' => 'maya-dashboard',
+        ])
+        ->and($this->publishedLogs[0]['metadata'])->toMatchArray(['type' => 'panel_alert.manual', 'panel_alert_id' => $alert->id])
+        ->and(array_column(array_column($this->publishedLogs, 'metadata'), 'recipient_keycloak_id'))->toContain($this->userId);
+});
 
-    $logPublisher = Mockery::mock(LogPublisher::class);
-    $logPublisher->shouldReceive('publish')
-        ->once()
-        ->withArgs(function (
-            string $severity,
-            string $message,
-            ?string $errorCode,
-            ?string $file,
-            ?int $line,
-            array $metadata,
-            ?string $app,
-        ) use ($alert, $userId): bool {
-            return $severity === 'medium'
-                && $message === 'AMQP unavailable'
-                && $errorCode === 'LAR-DASH-001'
-                && $app === 'maya-dashboard'
-                && $metadata['panel_alert_id'] === $alert->id
-                && $metadata['recipient_keycloak_id'] === $userId
-                && $metadata['type'] === 'panel_alert.manual';
-        });
+it('no avisa hasta que se confirma la transacción, ni si se deshace', function () {
+    $alert = $this->createAlert();
 
-    $audience = Mockery::mock(AlertAudienceRepositoryInterface::class);
-    $audience->shouldReceive('cursorRecipientIdsForAudience')->once()->andReturn(
-        (function () use ($userId) {
-            yield $userId;
-        })(),
-    );
+    DB::transaction(function () use ($alert): void {
+        ($this->notify)($alert->id);
+        expect($this->sentNotifications)->toBe([]);
+    });
+    expect($this->sentNotifications)->toHaveCount(1);
 
-    $alerts = Mockery::mock(PanelAlertRepositoryInterface::class);
-    $alerts->shouldReceive('findDtoOrFail')->once()->with($alert->id)->andReturn(PanelAlertDto::fromModel($alert));
-
-    $service = new PanelAlertNotificationService(
-        $notificationPublisher,
-        new ResilientLogPublisher($logPublisher),
-        $audience,
-        $alerts,
-    );
-
-    expect($service->notifyUsersOfNewAlert($alert->id))->toBe(0);
+    rescue(fn () => DB::transaction(function () use ($alert): void {
+        ($this->notify)($alert->id);
+        throw new RuntimeException('se deshace');
+    }), report: false);
+    expect($this->sentNotifications)->toHaveCount(1);
 });

@@ -154,6 +154,18 @@ describe('DailyFichajesWidget', () => {
       fireEvent.click(screen.getByText('dashboard.fichaje.clockInButton'))
       await waitFor(() => expect(mockPostClockIn).toHaveBeenCalledWith('user-1'))
     })
+
+    it('si Odoo no lo confirma, dice por qué y vuelve a leer los fichajes', async () => {
+      mockPostClockIn.mockRejectedValueOnce(new Error('Odoo no ha confirmado el fichaje.'))
+      const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+      renderWidget()
+
+      fireEvent.click(screen.getByText('dashboard.fichaje.clockInButton'))
+
+      expect(await screen.findByText('Odoo no ha confirmado el fichaje.')).toBeTruthy()
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['daily-fichajes', 'user-1', expect.any(String)] })
+      invalidate.mockRestore()
+    })
   })
 
   describe('timeline con pares cerrados', () => {

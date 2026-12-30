@@ -116,6 +116,21 @@ return [
         'module_context_unavailable' => 'The modules context is not available.',
     ],
 
+    'iban' => 'The IBAN is not valid.',
+
+    'cron' => [
+        'invalid' => 'The cron expression is not valid.',
+        'never_runs' => 'The cron expression never matches a possible date.',
+    ],
+
+    'panel_alert' => [
+        'visible_from_past' => 'The start date cannot be in the past.',
+        'visible_until_before_from' => 'The end date must be after the start date.',
+        'duration_required' => 'A recurring alert needs a duration or an end date.',
+        'default_text_required' => 'The text in the default language is required.',
+        'locale_invalid' => 'The language code is not valid.',
+    ],
+
     'notification_rule' => [
         'evaluator_key_invalid' => 'evaluator_key must reference an existing scheduled notification definition.',
         'condition_days_value' => 'The value for older_than_days/within_days must be a non-negative integer.',

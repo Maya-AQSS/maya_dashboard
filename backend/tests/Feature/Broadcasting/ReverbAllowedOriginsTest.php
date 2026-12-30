@@ -60,3 +60,7 @@ it('uses REVERB_ALLOWED_ORIGINS when set', function () {
     expect($allowed)->toBe(['*.ceedcv', '*.ceedcv.es']);
     expect(reverbAcceptsOrigin($allowed, 'https://dms.ceedcv.es'))->toBeTrue();
 });
+
+it('gives reverb the credentials of redis when it scales', function () {
+    expect(config('reverb.servers.reverb.scaling.server'))->toHaveKeys(['username', 'password']);
+});

@@ -6,18 +6,18 @@ namespace App\Console\Commands;
 
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Services\Contracts\NotificationSampleServiceInterface;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
  * QA harness: fire a sample of every notification type (or one) into a
  * recipient's inbox so all types can be verified end-to-end.
  */
+#[Signature('notifications:fire-samples {--recipient= : Keycloak id of the recipient} {--only= : Fire only this type key}')]
+#[Description('Dispara notificaciones de muestra de todos los tipos (o uno) a un destinatario')]
 class FireNotificationSamples extends Command
 {
-    protected $signature = 'notifications:fire-samples {--recipient= : Keycloak id of the recipient} {--only= : Fire only this type key}';
-
-    protected $description = 'Dispara notificaciones de muestra de todos los tipos (o uno) a un destinatario';
-
     public function handle(NotificationSampleServiceInterface $samples, UserRepositoryInterface $users): int
     {
         if (app()->isProduction()) {

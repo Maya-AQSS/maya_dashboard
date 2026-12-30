@@ -34,19 +34,48 @@ final class AlertAudienceRepository implements AlertAudienceRepositoryInterface
         }
     }
 
-    public function userMatchesAudience(string $userId, AlertAudienceDto $audience): bool
+    public function constrainToUser(Builder $alerts, string $userId): void
     {
-        if ($audience->notifyAll) {
-            return true;
+        // Los grupos del usuario están en Odoo: solo se piden si hay alguna alerta que los use.
+        $groups = $alerts->clone()->where('audience->notify_all', false)->exists() ? $this->groupsOf($userId) : [];
+
+        $alerts->where(function (Builder $query) use ($groups): void {
+            $query->where('audience->notify_all', true);
+
+            foreach ($groups as [$scope, $idKey, $ids]) {
+                $query->orWhere(function (Builder $group) use ($scope, $idKey, $ids): void {
+                    foreach ($scope as $key => $value) {
+                        $group->where("audience->{$key}", $value);
+                    }
+                    $group->whereIn("audience->{$idKey}", $ids);
+                });
+            }
+        });
+    }
+
+    /**
+     * Grupos de un usuario activo, con los campos de la audiencia que los señalan.
+     *
+     * @return list<array{0: array<string, string>, 1: string, 2: list<string>}>
+     */
+    private function groupsOf(string $userId): array
+    {
+        if (! User::query()->where('id', $userId)->where('is_active', true)->exists()) {
+            return [];
         }
 
-        $query = User::query()
-            ->where('is_active', true)
-            ->where('id', $userId);
+        $ids = fn (string $table, string $column): array => DB::table($table)
+            ->where('user_id', $userId)
+            ->pluck($column)
+            ->map(fn (mixed $id): string => (string) $id)
+            ->all();
 
-        $this->applyAudienceConstraint($query, $audience);
-
-        return $query->exists();
+        return [
+            [['audience_kind' => 'team'], 'audience_team_id', $ids('team_members', 'team_id')],
+            [['audience_kind' => 'academic', 'academic_level' => 'study_type'], 'audience_study_type_id', $ids('user_study_types', 'study_type_id')],
+            [['audience_kind' => 'academic', 'academic_level' => 'study'], 'audience_study_id', $ids('user_studies', 'study_id')],
+            [['audience_kind' => 'academic', 'academic_level' => 'module'], 'audience_module_id', $ids('user_course_modules', 'module_id')],
+        ];
     }
 
     /**

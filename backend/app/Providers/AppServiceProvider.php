@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Broadcasting\CloseLongLivedConnections;
 use App\Models\PanelAlert;
 use App\Repositories\Contracts\AlertAudienceRepositoryInterface;
 use App\Repositories\Contracts\ApplicationRepositoryInterface;
@@ -60,26 +61,28 @@ use App\Services\Notifications\NotificationSampleService;
 use App\Services\Notifications\NotificationService;
 use App\Services\PanelAlerts\PanelAlertNotificationService;
 use App\Services\PanelAlerts\PanelAlertService;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Maya\Auth\Models\BaseJwtUser;
 use Maya\Auth\Support\JwtSubject;
-use Maya\Messaging\Publishers\LogPublisher;
 use Maya\Messaging\Publishers\ResilientLogPublisher;
 use Maya\Platform\Support\RegistersFdwBootstrap;
 use Maya\Profile\Migrations as ProfileMigrations;
 use Maya\Profile\Repositories\Contracts\UserProfileResolverInterface;
 use Maya\Translations\Migrations as TranslationMigrations;
+use React\EventLoop\Loop;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(ResilientLogPublisher::class, function ($app) {
-            return new ResilientLogPublisher($app->make(LogPublisher::class));
-        });
+        $this->app->singleton(ResilientLogPublisher::class);
+        $this->app->singleton(CloseLongLivedConnections::class);
 
         // Dashboard area — applications, favorites, layout.
         $this->app->singleton(ApplicationRepositoryInterface::class, ApplicationRepository::class);
@@ -138,6 +141,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->ensureSecretsAreSet();
+
         // Bootstrap FDW/broadcast/guard compartido (shared-platform-laravel):
         //   - Migraciones FDW de `shared-profile-laravel`:
         //       · academicAssignments: user_study_types, user_studies, user_course_modules
@@ -179,9 +184,34 @@ class AppServiceProvider extends ServiceProvider
                 : null;
         });
 
+        // En el bucle del propio Reverb, el único proceso que tiene las conexiones. Un error aquí lo pararía.
+        Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
+            if ($event->command === 'reverb:start') {
+                Loop::addPeriodicTimer(30, static fn () => rescue(static fn () => app(CloseLongLivedConnections::class)()));
+            }
+        });
+
         // Morph alias estable para la tabla `translations` (evita guardar el FQCN).
         Relation::enforceMorphMap([
             'panel_alert' => PanelAlert::class,
         ]);
+    }
+
+    /**
+     * Sin una clave de cifrado válida o sin el secreto de Reverb, cualquiera puede hacer las firmas
+     * que comprueba la app: mejor que no arranque. En local los rellena up.sh, que ya usa artisan.
+     */
+    private function ensureSecretsAreSet(): void
+    {
+        if ($this->app->environment('local', 'testing')) {
+            return;
+        }
+
+        // Falla también con una clave que no mide lo que debe, como «base64:».
+        $this->app->make('encrypter');
+
+        if (config('broadcasting.default') === 'reverb' && blank(config('reverb.apps.apps.0.secret'))) {
+            throw new RuntimeException('REVERB_APP_SECRET is not configured.');
+        }
     }
 }

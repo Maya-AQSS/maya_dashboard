@@ -25,6 +25,13 @@ describe('useMyEmployeeData', () => {
     expect(state.setProfile).not.toHaveBeenCalled()
   })
 
+  it('distingue «sin datos» de «no disponibles»', () => {
+    state.profile = { id: 'u-1', employee: {}, employee_status: 'ok' }
+    expect(renderHook(() => useMyEmployeeData()).result.current.unavailable).toBe(false)
+    state.profile = { id: 'u-1', employee: {}, employee_status: 'unavailable' }
+    expect(renderHook(() => useMyEmployeeData()).result.current.unavailable).toBe(true)
+  })
+
   it('applyChanges conserva el resto del perfil y de los datos', () => {
     state.profile = { id: 'u-1', permissions: ['profile.show'], employee: { iban: 'ES00', keys: 'HO' } }
     renderHook(() => useMyEmployeeData()).result.current.applyChanges({ iban: 'ES11' })

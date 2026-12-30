@@ -7,9 +7,12 @@ namespace App\Repositories\Eloquent;
 use App\Models\NotificationDefinition;
 use App\Repositories\Contracts\NotificationDefinitionRepositoryInterface;
 use App\Support\Search\AccentSearch;
+use App\Support\SeverityOrder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 final class NotificationDefinitionRepository implements NotificationDefinitionRepositoryInterface
 {
@@ -47,7 +50,12 @@ final class NotificationDefinitionRepository implements NotificationDefinitionRe
             AccentSearch::apply($query, ['label', 'key', 'source_app'], $search);
         }
 
-        $query->orderBy($sortBy, $sortDir);
+        if ($sortBy === 'default_severity') {
+            SeverityOrder::apply($query, $sortBy, $sortDir);
+        } else {
+            $query->orderBy($sortBy, $sortDir);
+        }
+        $query->orderBy('id');
 
         return $query->paginate($perPage, ['*'], 'page', $page);
     }
@@ -74,13 +82,20 @@ final class NotificationDefinitionRepository implements NotificationDefinitionRe
      */
     public function enabledKeyMap(): array
     {
-        return Cache::remember(
-            NotificationDefinition::ENABLED_KEYS_CACHE,
-            now()->addMinutes(5),
-            static fn (): array => NotificationDefinition::query()
-                ->pluck('enabled', 'key')
-                ->map(static fn ($enabled): bool => (bool) $enabled)
-                ->all(),
-        );
+        $load = static fn (): array => NotificationDefinition::query()
+            ->pluck('enabled', 'key')
+            ->map(static fn ($enabled): bool => (bool) $enabled)
+            ->all();
+
+        try {
+            return Cache::remember(NotificationDefinition::ENABLED_KEYS_CACHE, now()->addMinutes(5), $load);
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            // La caché solo ahorra la consulta: sin ella se pregunta a la base.
+            report($e);
+
+            return $load();
+        }
     }
 }

@@ -1,8 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Maya\Auth\Middleware\JwtMiddleware;
 
 // Registro de fichajes (D21): el dashboard llama a POST /api/v1/attendance/clock de maya_attendance
 // con la clave del usuario técnico y el `sub` del token; nunca escribe por FDW. Sin base de datos:
@@ -16,7 +27,7 @@ beforeEach(function () {
     ]);
     Http::preventStrayRequests();
 
-    $this->withoutMiddleware(\Maya\Auth\Middleware\JwtMiddleware::class);
+    $this->withoutMiddleware(JwtMiddleware::class);
     $this->userId = '0b4f6c1e-7d0a-4a52-9a43-3f2f0c1d2e01';
 
     $userId = $this->userId;
@@ -72,24 +83,15 @@ it('clocks in through the Odoo endpoint with the sub of the token', function () 
     Http::assertSent(fn (HttpRequest $request) => sentToOdoo($request, $this->userId, 'I', 'dashboard'));
 });
 
-it('sends the source as terminal_id', function () {
-    Http::fake(['*' => Http::response(odooClockIn(terminal: 'mobile'), 201)]);
+it('el terminal es siempre el del dashboard, diga lo que diga la petición', function (mixed $source) {
+    Http::fake(['*' => Http::response(odooClockIn(), 201)]);
 
-    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", ['source' => 'mobile'])
+    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", ['source' => $source])
         ->assertStatus(201)
-        ->assertJsonFragment(['source' => 'mobile']);
+        ->assertJsonFragment(['source' => 'dashboard']);
 
-    Http::assertSent(fn (HttpRequest $request) => sentToOdoo($request, $this->userId, 'I', 'mobile'));
-});
-
-it('rejects a source longer than 64 chars without calling Odoo', function () {
-    Http::fake();
-
-    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", ['source' => str_repeat('a', 65)])
-        ->assertStatus(422);
-
-    Http::assertNothingSent();
-});
+    Http::assertSent(fn (HttpRequest $request) => sentToOdoo($request, $this->userId, 'I', 'dashboard'));
+})->with(['el del torno' => 'TORNO-1', 'uno muy largo' => str_repeat('a', 65)]);
 
 it('returns 409 when Odoo already has an open check-in today', function () {
     Http::fake(['*' => Http::response(odooError('ALREADY_CHECKED_IN'), 409)]);
@@ -123,12 +125,59 @@ it('returns 503 when Odoo does not answer', function () {
         ->assertJson(['code' => 'unavailable']);
 });
 
-it('returns 503 when Odoo answers 201 without the attendance', function () {
-    Http::fake(['*' => Http::response(['success' => true], 201)]);
+it('si no se sabe si Odoo lo registró, dice que puede estarlo', function (Closure $odoo) {
+    Log::spy();
+    Http::fake(['*' => $odoo]);
 
     $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", [])
         ->assertStatus(503)
+        ->assertJson(['code' => 'unconfirmed', 'message' => __('attendance.unconfirmed')]);
+
+    Log::shouldHaveReceived('error')->once()->withArgs(
+        fn (string $message, array $context): bool => $context['user_id'] === $this->userId && $context['type'] === 'I',
+    );
+})->with([
+    'sin el fichaje' => [fn () => Http::response(['success' => true], 201)],
+    'hora ilegible' => [fn () => Http::response(odooClockIn(checkTime: 'no-es-una-hora'), 201)],
+    'cuerpo que no es JSON' => [fn () => Http::response('<html>', 201)],
+    'cuerpo cortado' => [fn () => throw new RequestException(new Response(new Psr7Response(201)))],
+    'éxito que no es un 201' => [fn () => Http::response(odooClockIn(), 200)],
+    'error del proxy' => [fn () => Http::response('<html>', 504)],
+    'error del proxy cortado' => [fn () => throw new RequestException(new Response(new Psr7Response(502)))],
+    'tiempo agotado con la petición enviada' => [fn (HttpRequest $request) => Create::rejectionFor(
+        new NetworkTimeoutException('cURL error 28', $request->toPsrRequest()),
+    )],
+    'conexión cortada antes de contestar' => [fn (HttpRequest $request) => Create::rejectionFor(
+        new NetworkException('cURL error 52', $request->toPsrRequest()),
+    )],
+]);
+
+it('si no llega a conectar con Odoo o lo rechaza, dice que no se ha registrado', function (Closure $odoo) {
+    Http::fake(['*' => $odoo]);
+
+    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances", [])
+        ->assertStatus(503)
+        ->assertJson(['code' => 'unavailable', 'message' => __('attendance.unavailable')]);
+})->with([
+    'conexión rechazada' => [fn () => Http::failedConnection('cURL error 7')],
+    'tiempo agotado sin conectar' => [fn (HttpRequest $request) => Create::rejectionFor(
+        new ConnectTimeoutException('cURL error 28', $request->toPsrRequest()),
+    )],
+    'petición rechazada' => [fn () => Http::response(odooError('BAD_REQUEST'), 400)],
+    'rechazo cortado' => [fn () => throw new RequestException(new Response(new Psr7Response(403)))],
+]);
+
+it('un fallo antes de registrar dice quién fichaba y qué', function () {
+    Log::spy();
+    Http::fake(['*' => Http::failedConnection()]);
+
+    $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances/check-out")
+        ->assertStatus(503)
         ->assertJson(['code' => 'unavailable']);
+
+    Log::shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $message, array $context): bool => $context['user_id'] === $this->userId && $context['type'] === 'O',
+    );
 });
 
 it('returns 503 without calling Odoo when it is not configured', function () {
@@ -193,5 +242,5 @@ it('returns 503 from check-out when Odoo omits the closed check-in', function ()
 
     $this->postJson("/api/v1/dashboard/user/{$this->userId}/attendances/check-out")
         ->assertStatus(503)
-        ->assertJson(['code' => 'unavailable']);
+        ->assertJson(['code' => 'unconfirmed']);
 });

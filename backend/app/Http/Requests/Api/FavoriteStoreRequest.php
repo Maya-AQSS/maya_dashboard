@@ -16,7 +16,8 @@ class FavoriteStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'application_id' => ['required', 'integer', 'exists:applications,id'],
+            // Sin `exists`: una que no existe y una que no se puede ver dan el mismo 404.
+            'application_id' => ['required', 'integer'],
         ];
     }
 }

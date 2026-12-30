@@ -18,8 +18,8 @@ export default function NotificationRuleFormPage() {
   const { goBack } = useBackNavigation({ fallback: '/panel-alerts?tab=rules' })
   const { hasPermission } = useUserProfile()
 
-  const canCreate = hasPermission(DASHBOARD_PERMISSIONS.panelAlertsCreate)
-  const canUpdate = hasPermission(DASHBOARD_PERMISSIONS.panelAlertsUpdate)
+  const canCreate = hasPermission(DASHBOARD_PERMISSIONS.panelAlertRulesCreate)
+  const canUpdate = hasPermission(DASHBOARD_PERMISSIONS.panelAlertRulesUpdate)
   const canPerform = isCreate ? canCreate : canUpdate
 
   const [loading, setLoading] = useState(false)

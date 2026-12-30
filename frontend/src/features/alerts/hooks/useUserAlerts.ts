@@ -5,7 +5,7 @@ import { useLocale } from '@ceedcv-maya/shared-i18n-react'
 import { useFichajeAlerts } from './useFichajeAlerts'
 import { getActivePanelAlerts } from '../../panel-alerts/api/panelAlertsApi'
 import { useCriticalAlerts } from '../../notifications/hooks/useCriticalAlerts'
-import type { PanelAlert } from '../../panel-alerts/types/panelAlert'
+import type { ActivePanelAlert } from '../../panel-alerts/types/panelAlert'
 import type { AlertItem } from '../types/alertItem'
 
 export type { AlertItem }
@@ -75,7 +75,7 @@ export function useUserAlerts() {
   const { alerts: fichajeAlerts, clockIn } = useFichajeAlerts()
   const [dismissed, setDismissed] = useState<Set<string>>(loadDismissed)
 
-  const { data: rawPanelAlerts = [], isPending: loadingPanel } = useQuery<PanelAlert[]>({
+  const { data: rawPanelAlerts = [], isPending: loadingPanel } = useQuery<ActivePanelAlert[]>({
     queryKey: ['panel-alerts-active', user?.sub],
     queryFn: getActivePanelAlerts,
     enabled: !!token,

@@ -7,6 +7,7 @@ namespace App\Repositories\Eloquent;
 use App\DTOs\BookingDto;
 use App\Models\Booking;
 use App\Repositories\Contracts\BookingRepositoryInterface;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Lectura de la vista `bookings` — proyección FDW de `v_app_bookings`
@@ -30,6 +31,11 @@ final class BookingRepository implements BookingRepositoryInterface
             ->where('end_at', '>=', $rangeStart)
             ->orderBy('start_at')
             ->get();
+
+        $withoutStatus = $rows->whereNull('status')->pluck('id');
+        if ($withoutStatus->isNotEmpty()) {
+            Log::warning('Reservas: filas de Odoo sin estado, se muestran como pendientes', ['ids' => $withoutStatus->all()]);
+        }
 
         return $rows->map(fn ($row): BookingDto => BookingDto::fromRow($row))->all();
     }

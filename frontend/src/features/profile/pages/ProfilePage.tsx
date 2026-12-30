@@ -180,7 +180,7 @@ function ProfilePage() {
   const { data: academicContext, isLoading: loadingAcademic, error: academicError } =
     useMyAcademicContext()
 
-  const { data: employee, applyChanges } = useMyEmployeeData()
+  const { data: employee, unavailable: employeeUnavailable, applyChanges } = useMyEmployeeData()
 
   if (!user) {
     return <p className="text-text-primary dark:text-text-dark-primary">{t('profile.noUser')}</p>
@@ -304,6 +304,12 @@ function ProfilePage() {
               : null
         }
       />
+
+      {employeeUnavailable && (
+        <p role="status" className="max-w-[980px] mx-auto mb-4 text-sm text-text-secondary dark:text-text-dark-secondary">
+          {t('profile.employeeUnavailable')}
+        </p>
+      )}
 
       {!isEditing ? (
         <section className="max-w-[980px] mx-auto">

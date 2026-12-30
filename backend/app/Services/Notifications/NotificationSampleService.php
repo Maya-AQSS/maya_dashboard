@@ -14,18 +14,18 @@ use Illuminate\Support\Str;
  * the normal ingestion path (gate + definition defaults + i18n + broadcast), so
  * every type can be seen end-to-end in the inbox/bell without performing the
  * real business action. Not for production use of real data.
+ *
+ * The recipient is always the requester, also for the types that are really sent
+ * to everyone (logs.error_spike): a sample must never look like a real alert to others.
  */
 final class NotificationSampleService implements NotificationSampleServiceInterface
 {
-    /** Types delivered to the shared dashboard scope (no per-user recipient). */
-    private const DASHBOARD_SCOPE_KEYS = ['logs.error_spike'];
-
     public function __construct(
         private readonly NotificationDefinitionRepositoryInterface $definitions,
         private readonly NotificationIngestionServiceInterface $ingestion,
     ) {}
 
-    public function fireSample(string $key, ?string $recipientId): bool
+    public function fireSample(string $key, string $recipientId): bool
     {
         // Return false immediately when the type is disabled so the API responds
         // with delivered:false — the ingestion path returns true for disabled
@@ -35,15 +35,12 @@ final class NotificationSampleService implements NotificationSampleServiceInterf
             return false;
         }
 
-        $isDashboard = in_array($key, self::DASHBOARD_SCOPE_KEYS, true);
-        $scope = $isDashboard ? 'dashboard' : 'user';
-
         $payload = [
-            'app' => (string) config('messaging.app'),
+            'app' => $definition->source_app ?? (string) config('messaging.app'),
             'type' => $key,
-            'recipient_keycloak_id' => $isDashboard ? '' : (string) $recipientId,
+            'recipient_keycloak_id' => $recipientId,
             'channels' => ['app'],
-            'scope' => $scope,
+            'scope' => 'user',
             'params' => (object) $this->paramsFor($key),
             // severity / url / title_key / body_key are filled from the definition.
         ];
@@ -54,7 +51,7 @@ final class NotificationSampleService implements NotificationSampleServiceInterf
     /**
      * @return array<string, bool>
      */
-    public function fireAll(?string $recipientId): array
+    public function fireAll(string $recipientId): array
     {
         $results = [];
 

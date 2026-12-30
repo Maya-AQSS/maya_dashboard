@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\DTOs;
 
-use Illuminate\Database\Eloquent\Model;
-
 /**
  * Configuración de audiencia para notificaciones y alertas de panel.
  *
@@ -23,33 +21,34 @@ final readonly class AlertAudienceDto
         public ?string $audienceTeamId,
     ) {}
 
-    public static function fromModel(Model $model): self
-    {
-        $audience = $model->getAttribute('audience');
-
-        if ($audience instanceof self) {
-            return $audience;
-        }
-
-        if (is_array($audience)) {
-            return self::fromArray($audience);
-        }
-
-        return self::fromArray($model->getAttributes());
-    }
-
     public static function allRecipients(): self
     {
         return new self(true, null, null, null, null, null, null);
     }
 
+    public static function nobody(): self
+    {
+        return new self(false, null, null, null, null, null, null);
+    }
+
     /**
+     * Ni todos ni un grupo: una audiencia guardada que no se puede leer.
+     */
+    public function isUnreadable(): bool
+    {
+        return ! $this->notifyAll && $this->audienceKind === null;
+    }
+
+    /**
+     * Lo que se guardó en la base. Sin `notify_all` no se sabe a quién iba, y ante la duda no va a
+     * todos: va a nadie.
+     *
      * @param  array<string, mixed>  $data
      */
     public static function fromArray(array $data): self
     {
         return new self(
-            notifyAll: (bool) ($data['notify_all'] ?? true),
+            notifyAll: (bool) ($data['notify_all'] ?? false),
             audienceKind: isset($data['audience_kind']) ? (string) $data['audience_kind'] : null,
             academicLevel: isset($data['academic_level']) ? (string) $data['academic_level'] : null,
             audienceStudyTypeId: isset($data['audience_study_type_id']) ? (string) $data['audience_study_type_id'] : null,

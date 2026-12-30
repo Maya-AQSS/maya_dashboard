@@ -1,7 +1,11 @@
 <?php
 
 use App\Models\User;
+use App\DTOs\BookingDto;
+use App\Models\Booking;
+use App\Repositories\Contracts\BookingRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 
@@ -116,4 +120,18 @@ it('denies bookings without dashboard.bookings (D27)', function () {
 
     $this->getJson("/api/v1/dashboard/user/{$this->user->id}/bookings?from=2026-05-21&to=2026-05-21")
         ->assertForbidden();
+});
+
+it('una reserva sin estado sale como pendiente y queda registrada', function () {
+    Log::spy();
+    $row = (new Booking)->forceFill(['id' => 'b-1', 'title' => 'Aula 3', 'start_at' => '2026-05-10 09:00', 'end_at' => '2026-05-10 10:00', 'status' => null]);
+
+    expect(BookingDto::fromRow($row)->status)->toBe('pending');
+
+    // La vista de Odoo admite nulos; la tabla de las pruebas, no.
+    DB::statement('ALTER TABLE bookings ALTER COLUMN status DROP NOT NULL');
+    DB::table('bookings')->insert(['id' => 'b-1', 'user_id' => 'u-1', 'title' => 'Aula 3', 'start_at' => '2026-05-10 09:00', 'end_at' => '2026-05-10 10:00', 'status' => null]);
+
+    expect(app(BookingRepositoryInterface::class)->findForUserInRange('u-1', '2026-05-10', '2026-05-10')[0]->status)->toBe('pending');
+    Log::shouldHaveReceived('warning')->once();
 });

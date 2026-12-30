@@ -19,7 +19,7 @@ class ListAttendanceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'date' => ['nullable', 'date_format:Y-m-d'],
+            'date' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01'],
         ];
     }
 }

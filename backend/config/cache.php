@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Str;
+use Maya\Profile\Dtos\LanguageDto;
 
 return [
 
@@ -125,6 +126,9 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    // LanguageReader (shared-profile-laravel 0.23) guarda LanguageDto en la caché: sin esta
+    // excepción, GET /api/v1/languages da 500 desde la segunda petición. Volver a `false` con los
+    // paquetes 0.24, que guardan arrays.
+    'serializable_classes' => [LanguageDto::class],
 
 ];

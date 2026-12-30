@@ -3,6 +3,7 @@
 use App\DTOs\AttendanceDto;
 use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Services\Contracts\AttendanceServiceInterface;
+use App\Services\Contracts\NotificationDefinitionServiceInterface;
 use App\Services\Contracts\NotificationIngestionServiceInterface;
 use App\Services\Notifications\AttendanceReminderService;
 use Illuminate\Support\Str;
@@ -11,8 +12,12 @@ function makeReminderService(
     AttendanceServiceInterface $attendances,
     NotificationIngestionServiceInterface $ingestion,
     NotificationRepositoryInterface $repo,
+    bool $enabled = true,
 ): AttendanceReminderService {
-    return new AttendanceReminderService($attendances, $ingestion, $repo);
+    $definitions = Mockery::mock(NotificationDefinitionServiceInterface::class);
+    $definitions->shouldReceive('isKeyEnabled')->with('attendance.not_clocked_in')->andReturn($enabled);
+
+    return new AttendanceReminderService($attendances, $ingestion, $repo, $definitions);
 }
 
 beforeEach(function () {
@@ -68,4 +73,18 @@ it('is idempotent — does not emit twice the same day', function () {
     $ingestion->shouldReceive('ingest')->never();
 
     expect(makeReminderService($attendances, $ingestion, $repo)->remindIfNotClockedIn($userId))->toBeFalse();
+});
+
+it('no dice que ha recordado si el recordatorio está desactivado', function () {
+    $ingestion = Mockery::mock(NotificationIngestionServiceInterface::class);
+    $ingestion->shouldReceive('ingest')->never();
+
+    $service = makeReminderService(
+        Mockery::mock(AttendanceServiceInterface::class),
+        $ingestion,
+        Mockery::mock(NotificationRepositoryInterface::class),
+        enabled: false,
+    );
+
+    expect($service->remindIfNotClockedIn((string) Str::uuid()))->toBeFalse();
 });

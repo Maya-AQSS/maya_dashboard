@@ -48,7 +48,7 @@ it('notification DTO parses publisher payload with all required fields', functio
         ->and($dto->body)->toBe('El usuario jdoe ha sido registrado.')
         ->and($dto->channels)->toBe(['app', 'email'])
         ->and($dto->metadata)->toBe(['extra' => 'data'])
-        ->and($dto->createdAt)->toBe('2026-05-10T12:00:00Z');
+        ->and($dto->createdAt->toIso8601ZuluString())->toBe('2026-05-10T12:00:00Z');
 });
 
 it('notification DTO parses publisher payload with empty metadata', function () {
@@ -99,10 +99,9 @@ it('notification DTO regression: recipient_id is NOT mapped (must use recipient_
         'created_at'   => '2026-05-10T00:00:00Z',
     ]);
 
-    $dto = IncomingNotificationPayload::fromArray($payload);
-
-    // With the wrong field name the DTO receives no valid keycloak id
-    expect($dto->recipientKeycloakId)->toBe('');
+    // El destinatario no se toma de otro campo: el mensaje no vale.
+    expect(fn () => IncomingNotificationPayload::fromArray($payload))
+        ->toThrow(InvalidArgumentException::class, 'recipient_keycloak_id');
 });
 
 // ─── New fields: severity, url, i18n keys + params ───────────────────────────

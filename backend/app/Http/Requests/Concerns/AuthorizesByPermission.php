@@ -25,11 +25,6 @@ trait AuthorizesByPermission
 
     protected function userHasPermission(string $permission): bool
     {
-        if ($this->attributes->get('jwt_user') === null) {
-            // JwtMiddleware bypassed (typically tests) — defer to middleware.
-            return true;
-        }
-
         $userId = JwtSubject::fromRequest($this);
 
         if ($userId === null) {

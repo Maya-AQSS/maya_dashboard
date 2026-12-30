@@ -26,7 +26,7 @@ vi.mock('../api/profileApi', () => ({
 }))
 
 const applyChangesMock = vi.fn()
-const employeeState = vi.hoisted(() => ({ data: null as Record<string, string | null> | null }))
+const employeeState = vi.hoisted(() => ({ data: null as Record<string, string | null> | null, unavailable: false }))
 
 const hasPermissionMock = vi.fn((_slug: string) => true)
 
@@ -136,7 +136,11 @@ vi.mock('../api/academicContextApi', () => ({
 }))
 
 vi.mock('../api/employeeApi', () => ({
-  useMyEmployeeData: () => ({ data: employeeState.data, applyChanges: applyChangesMock }),
+  useMyEmployeeData: () => ({
+    data: employeeState.data,
+    unavailable: employeeState.unavailable,
+    applyChanges: applyChangesMock,
+  }),
 }))
 
 vi.mock('@ceedcv-maya/shared-profile-react', () => ({
@@ -197,6 +201,7 @@ describe('ProfilePage', () => {
     vi.clearAllMocks()
     hasPermissionMock.mockImplementation(() => true)
     employeeState.data = null
+    employeeState.unavailable = false
     setupMocks()
   })
 
@@ -378,6 +383,16 @@ describe('ProfilePage', () => {
       expect(screen.getByText('1234ABC')).toBeTruthy()
       fireEvent.click(screen.getByText('profile.edit'))
       expect(screen.getByTestId('input-employee-iban')).toHaveProperty('value', 'ES00')
+    })
+
+    it('avisa si Odoo no los da, en vez de darlos por vacíos', () => {
+      const { unmount } = render(<ProfilePage />)
+      expect(screen.queryByText('profile.employeeUnavailable')).toBeNull()
+      unmount()
+
+      employeeState.unavailable = true
+      render(<ProfilePage />)
+      expect(screen.getByText('profile.employeeUnavailable')).toBeTruthy()
     })
 
     it('al guardar envía solo el campo cambiado', async () => {

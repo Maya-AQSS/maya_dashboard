@@ -10,11 +10,13 @@ use App\Models\Notification;
 use App\Repositories\Contracts\NotificationRepositoryInterface;
 use App\Services\Contracts\NotificationServiceInterface;
 use Maya\Http\Pagination\PaginatedDto;
+use Maya\Messaging\Publishers\AuditPublisher;
 
 final class NotificationService implements NotificationServiceInterface
 {
     public function __construct(
         private readonly NotificationRepositoryInterface $notifications,
+        private readonly AuditPublisher $audit,
     ) {}
 
     /**
@@ -26,6 +28,17 @@ final class NotificationService implements NotificationServiceInterface
 
         return PaginatedDto::fromPaginator(
             $paginator,
+            fn (Notification $n): NotificationDto => NotificationDto::fromModel($n),
+        );
+    }
+
+    /**
+     * @return PaginatedDto<NotificationDto>
+     */
+    public function paginateShared(NotificationFilterDto $filter): PaginatedDto
+    {
+        return PaginatedDto::fromPaginator(
+            $this->notifications->paginateShared($filter),
             fn (Notification $n): NotificationDto => NotificationDto::fromModel($n),
         );
     }
@@ -46,7 +59,21 @@ final class NotificationService implements NotificationServiceInterface
 
     public function markAllRead(string $recipientId): int
     {
-        return $this->notifications->markAllReadForRecipient($recipientId);
+        $updated = $this->notifications->markAllReadForRecipient($recipientId);
+
+        // Se actualizan de una vez, sin pasar por el observer: un solo evento para todas (F-08.1).
+        if ($updated > 0) {
+            $this->audit->publish(
+                applicationSlug: 'maya-dashboard',
+                entityType: 'notification',
+                entityId: $recipientId,
+                action: 'mark_all_read',
+                userId: $recipientId,
+                newValue: ['updated' => $updated],
+            );
+        }
+
+        return $updated;
     }
 
     public function unreadCount(string $recipientId): int

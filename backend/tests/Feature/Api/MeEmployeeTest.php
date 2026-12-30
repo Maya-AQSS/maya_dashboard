@@ -48,11 +48,14 @@ it('guarda un campo sin borrar los que no se envían', function () {
 });
 
 it('vacía el campo que se envía en blanco', function () {
-    $this->patchJson('/api/v1/me/employee', ['iban' => 'ES00'])->assertOk();
-    $this->patchJson('/api/v1/me/employee', ['iban' => ''])->assertOk();
+    $this->patchJson('/api/v1/me/employee', ['iban' => 'ES9121000418450200051332'])->assertOk();
+    $this->patchJson('/api/v1/me/employee', ['iban' => ''])
+        ->assertOk()
+        ->assertExactJson(['data' => ['iban' => null]]);
 
+    // Vacío, no nulo: nulo sería «sin cambios propios» y volvería el de Odoo.
     $this->assertDatabaseHas('employee_profile_overrides', [
         'user_id' => $this->user->id,
-        'iban' => null,
+        'iban' => '',
     ]);
 });

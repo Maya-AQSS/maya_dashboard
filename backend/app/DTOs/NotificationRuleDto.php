@@ -45,7 +45,8 @@ final readonly class NotificationRuleDto
             createdBy: $m->created_by,
             createdAt: $m->created_at?->toIso8601String() ?? '',
             updatedAt: $m->updated_at?->toIso8601String() ?? '',
-            audience: AlertAudienceDto::fromModel($m),
+            // Las reglas iniciales no llevan audiencia: decide el servicio que las evalúa.
+            audience: $m->audience ?? AlertAudienceDto::allRecipients(),
         );
     }
 }

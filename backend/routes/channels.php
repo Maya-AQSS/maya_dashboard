@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\Broadcast;
 $notificationChannelOptions = ['guards' => ['jwt-claims']];
 
 /**
- * Canal compartido del dashboard para alertas de scope=dashboard|both.
+ * Canal compartido del dashboard para los avisos comunes, los que no tienen destinatario.
  * Cualquier usuario autenticado puede escucharlo (alertas globales del panel).
  * Debe declararse ANTES del comodín para que 'dashboard' no se interprete como userId.
  */

@@ -15,6 +15,13 @@ interface NotificationServiceInterface
      */
     public function paginate(string $recipientId, NotificationFilterDto $filter): PaginatedDto;
 
+    /**
+     * Avisos comunes del panel, solo para leerlos: no se marcan ni cuentan como no leídos.
+     *
+     * @return PaginatedDto<NotificationDto>
+     */
+    public function paginateShared(NotificationFilterDto $filter): PaginatedDto;
+
     public function find(string $recipientId, int $notificationId): NotificationDto;
 
     public function markRead(string $recipientId, int $notificationId): NotificationDto;

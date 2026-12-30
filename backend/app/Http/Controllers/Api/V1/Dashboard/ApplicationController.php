@@ -28,8 +28,8 @@ class ApplicationController extends Controller
         $perPage = max(1, min((int) ($request->validated('per_page') ?? 25), 200));
         $search = $request->validated('search');
         $favorite = $request->validated('favorite');
-        $sortBy = $request->validated('sort_by', 'name');
-        $sortDir = $request->validated('sort_dir', 'asc');
+        $sortBy = $request->validated('sort_by') ?? 'name';
+        $sortDir = $request->validated('sort_dir') ?? 'asc';
 
         $paginated = $this->applications->listForUserWithFilters(
             (string) $user->id,

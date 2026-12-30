@@ -5,10 +5,22 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api\Notifications;
 
 use App\DTOs\NotificationFilterDto;
+use App\Http\Requests\Concerns\AuthorizesByPermission;
 use Maya\Http\Http\Requests\PaginatedFilterRequest;
 
 class ListNotificationsRequest extends PaginatedFilterRequest
 {
+    use AuthorizesByPermission;
+
+    /**
+     * Pide los avisos comunes (un pico de errores, una regla genérica) y gestiona las alertas del
+     * panel. A los demás ese filtro les sigue mirando solo su bandeja, donde no los hay.
+     */
+    public function wantsShared(): bool
+    {
+        return $this->input('scope') === 'dashboard' && $this->userHasPermission('dashboard.panel_alerts.index');
+    }
+
     /**
      * @return array<string, list<mixed>>
      */
@@ -43,7 +55,8 @@ class ListNotificationsRequest extends PaginatedFilterRequest
             // honrar 25 como default del dominio salvo valor explícito del cliente.
             perPage: $this->filled('per_page') ? $this->getPerPage() : 25,
             sortBy: $this->getSortBy() ?? 'created_at',
-            sortDir: $this->getSortDir(),
+            // getSortDir() falla con un `sort_dir=` vacío hasta shared-http 0.24.
+            sortDir: $this->filled('sort_dir') ? $this->getSortDir() : 'desc',
             search: $this->input('search') ?: null,
         );
     }

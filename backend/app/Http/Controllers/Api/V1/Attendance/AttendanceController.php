@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\Attendance\CreateAttendanceRequest;
 use App\Http\Requests\Api\Attendance\ListAttendanceRequest;
 use App\Http\Resources\AttendanceResource;
 use App\Services\Attendance\AttendanceWriteException;
@@ -36,14 +35,14 @@ class AttendanceController extends Controller
 
     /**
      * Registra la entrada en Odoo (D21). 201 con el tramo abierto; 409 si ya hay una entrada abierta
-     * hoy; 422 si el usuario no es empleado en Odoo; 503 si Odoo no está disponible.
+     * hoy; 422 si el usuario no es empleado en Odoo; 503 si Odoo no está disponible o no confirma el
+     * fichaje. El terminal es siempre el del dashboard: si lo eligiera el cliente, un fichaje desde el
+     * navegador pasaría por hecho en el torno.
      */
-    public function store(CreateAttendanceRequest $request, string $user): JsonResponse
+    public function store(Request $request, string $user): JsonResponse
     {
-        $source = $request->validated('source');
-
         try {
-            $dto = $this->attendances->clockIn($user, is_string($source) ? $source : null);
+            $dto = $this->attendances->clockIn($user);
         } catch (AttendanceWriteException $e) {
             return $this->writeFailed($e);
         }

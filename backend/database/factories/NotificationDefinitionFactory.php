@@ -20,7 +20,7 @@ class NotificationDefinitionFactory extends Factory
 
         return [
             'key' => $key,
-            'source_app' => fake()->randomElement(['maya-dms', 'maya-authorization', 'maya-logs', 'dashboard']),
+            'source_app' => 'maya-dms',
             'category' => 'event',
             'label' => fake()->sentence(3),
             'description' => fake()->optional()->sentence(),

@@ -35,8 +35,8 @@ class NotificationRuleController extends Controller
         $severity = $request->validated('severity') ?: null;
         $evaluatorKey = $request->validated('evaluator_key') ?: null;
         $search = $request->validated('search') ?: null;
-        $sortBy = $request->validated('sort_by', 'name');
-        $sortDir = $request->validated('sort_dir', 'asc');
+        $sortBy = $request->validated('sort_by') ?? 'name';
+        $sortDir = $request->validated('sort_dir') ?? 'asc';
 
         $paginated = $this->rules->paginateWithFilters(
             $page,

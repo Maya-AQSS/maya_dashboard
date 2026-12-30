@@ -19,12 +19,13 @@ class DashboardLayoutUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'layout' => ['required', 'array'],
-            'layout.*.i' => ['required', 'string'],
-            'layout.*.x' => ['required', 'integer', 'min:0'],
-            'layout.*.y' => ['required', 'integer', 'min:0'],
-            'layout.*.w' => ['required', 'integer', 'min:0'],
-            'layout.*.h' => ['required', 'integer', 'min:0'],
+            // `present`: un panel sin widgets también se puede guardar.
+            'layout' => ['present', 'array', 'list', 'max:50'],
+            'layout.*.i' => ['required', 'string', 'max:64', 'distinct'],
+            'layout.*.x' => ['required', 'integer', 'min:0', 'max:1000'],
+            'layout.*.y' => ['required', 'integer', 'min:0', 'max:1000'],
+            'layout.*.w' => ['required', 'integer', 'min:0', 'max:1000'],
+            'layout.*.h' => ['required', 'integer', 'min:0', 'max:1000'],
         ];
     }
 }
