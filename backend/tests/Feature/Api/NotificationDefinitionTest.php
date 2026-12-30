@@ -2,9 +2,11 @@
 
 use App\Models\NotificationDefinition;
 use App\Models\User;
+use Database\Seeders\NotificationDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -72,4 +74,17 @@ it('validates the enabled field on toggle', function () {
     $def = NotificationDefinition::factory()->create(['key' => 'bad.toggle']);
 
     $this->putJson("/api/v1/notification-definitions/{$def->id}", [])->assertStatus(422);
+});
+
+it('todos los avisos del catálogo tienen título y texto en los tres idiomas', function () {
+    $this->seed(NotificationDefinitionSeeder::class);
+
+    $missing = NotificationDefinition::query()->get()
+        ->flatMap(fn (NotificationDefinition $definition): array => [$definition->title_key, $definition->body_key])
+        ->crossJoin(['es', 'va', 'en'])
+        ->reject(fn (array $pair): bool => Lang::has($pair[0], $pair[1], false))
+        ->map(fn (array $pair): string => implode(' ', $pair))
+        ->values()->all();
+
+    expect($missing)->toBe([]);
 });
