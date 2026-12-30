@@ -40,7 +40,7 @@ it('si no se pueden leer los datos, /me lo dice y queda registrado', function (s
         ->assertJsonPath('data.employee.personal_email', null);
 
     Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'Odoo caído');
-    expect(Cache::has("me_employee:{$this->userId}"))->toBeFalse();
+    expect(Cache::has("me_employee:v2:{$this->userId}"))->toBeFalse();
 })->with(['Odoo' => 'employee_profiles', 'los cambios propios' => 'employee_profile_overrides']);
 
 it('si falla la caché, los datos se leen igual', function () {
@@ -61,7 +61,7 @@ it('quien no tiene ficha de empleado no es un error', function () {
 it('la copia en caché no lleva el IBAN a la vista', function () {
     $reader = new EmployeeProfileReader;
     $first = $reader->read($this->userId);
-    $cached = Cache::get("me_employee:{$this->userId}");
+    $cached = Cache::get("me_employee:v2:{$this->userId}");
 
     expect($cached)->toBeString()->not->toContain('DE8937')->not->toContain('casa@');
 

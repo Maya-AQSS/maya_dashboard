@@ -19,7 +19,7 @@ use Throwable;
  * Nunca lanza: si no se puede leer, lo registra y devuelve null, para que `/me` siga
  * respondiendo y pueda decir que los datos no están disponibles en vez de darlos por vacíos.
  *
- * Cache: TTL 5 min, key `me_employee:{userId}`, cifrada: lleva el IBAN, y Redis lo comparten
+ * Cache: TTL 5 min, key `me_employee:v2:{userId}`, cifrada: lleva el IBAN, y Redis lo comparten
  * todas las apps. Se invalida al actualizarse el perfil via PATCH /me/employee.
  */
 final class EmployeeProfileReader
@@ -141,9 +141,10 @@ final class EmployeeProfileReader
         ];
     }
 
+    /** La versión de la clave cambia con la forma de lo guardado: al desplegar o volver atrás conviven dos versiones de la app. */
     private function cacheKey(string $userId): string
     {
-        return "me_employee:{$userId}";
+        return "me_employee:v2:{$userId}";
     }
 
     private function str(mixed $value): ?string

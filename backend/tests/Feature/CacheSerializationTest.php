@@ -112,7 +112,7 @@ it('sirve el perfil y los permisos desde la caché en la segunda petición', fun
         ->toContain("jwt_user:{$userId}:")
         ->toContain("perm:{$userId}:profile.update")
         ->toContain("me_perms:{$userId}")
-        ->toContain("me_employee:{$userId}");
+        ->toContain("me_employee:v2:{$userId}");
 
     DB::table('user_resolved_permissions')->delete();
     DB::table('team_members')->delete();
